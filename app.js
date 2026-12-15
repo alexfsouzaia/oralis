@@ -609,7 +609,8 @@ async function abaHistorico() {
 const DIAS = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
 const DIAS_C = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const SITU = { agendado: 'Agendado', confirmado: 'Confirmado', atendido: 'Atendido', faltou: 'Faltou', desmarcado: 'Desmarcado' };
-const CORES_PADRAO = { agendado: '#7a5e8b', confirmado: '#2f9e5a', atendido: '#c4467a', faltou: '#d64545', desmarcado: '#9a8fa3' };
+const CORES_PADRAO = { agendado: '#7a5e8b', confirmado: '#2f9e5a', atendido: '#c4467a', faltou: '#d64545', desmarcado: '#9a8fa3', bloqueio: '#5b6b8c' };
+const NOMES_COR = { ...SITU, bloqueio: 'Horário bloqueado' };
 const corSit = s => { const c = (S.cfg.agenda_cores || {})[s]; return /^#[0-9a-f]{6}$/i.test(c || '') ? c : CORES_PADRAO[s]; };
 const hm = t => (t || '').slice(0, 5);
 const aMin = t => { if (!t) return null; const [h, m] = t.split(':').map(Number); return h * 60 + m; };
@@ -654,7 +655,7 @@ async function telaAgenda() {
   $('#main').innerHTML = cabecalho('Agenda', extra) + `<div class="ag-lay"><div class="card" id="agWrap"><div class="empty">Carregando…</div></div>
     <aside class="ag-lado"><details class="card ag-calc" id="agCalc" ${window.innerWidth > 1100 ? 'open' : ''}><summary>${I.agenda}<span>Calendário</span></summary><div id="agCal"></div></details>
       <div class="card pad ag-cores"><div class="ag-cores-h"><h3>Situações</h3>${pode.editar() ? '<button class="btn sm ghost" id="agCores">Mudar cores</button>' : ''}</div>
-      ${Object.entries(SITU).map(([k, n]) => `<div class="ag-sw"><i style="background:${corSit(k)}"></i>${n}</div>`).join('')}<div class="ag-sw"><i class="bl"></i>Horário bloqueado</div></div></aside></div>`;
+      ${Object.entries(SITU).map(([k, n]) => `<div class="ag-sw"><i style="background:${corSit(k)}"></i>${n}</div>`).join('')}<div class="ag-sw"><i class="bl" style="--c:${corSit('bloqueio')}"></i>Horário bloqueado</div></div></aside></div>`;
   $('#agCores') && ($('#agCores').onclick = formCores);
   if (!S.calMes || S.calDe !== S.agDia) { S.calMes = S.agDia.slice(0, 7); S.calDe = S.agDia; }
   miniCal(semana ? ini : S.agDia, semana ? fim : S.agDia).catch(erro);
@@ -697,7 +698,7 @@ async function telaAgenda() {
     const blocos = itens.map(({ a, i, f, l, n }) => {
       const h = (f - i) * PPM, linhas = Math.floor((h - 6) / 15), cls = a.tipo === 'bloqueio' ? 'bloq' : a.situacao;
       const nome = a.tipo === 'bloqueio' ? (a.obs || 'Horário bloqueado') : (a.pacientes?.nome || 'Paciente');
-      return `<button class="ag-ev ${cls}" data-ag="${a.id}" style="${a.tipo === 'consulta' ? `--c:${corSit(a.situacao)};` : ''}top:${(i - gIni) * PPM}px;height:${Math.max(h, 18)}px;left:calc(${l * 100 / n}% + 2px);width:calc(${100 / n}% - 4px)" title="${esc(hm(a.hora_ini) + ' ' + nome)}">
+      return `<button class="ag-ev ${cls}" data-ag="${a.id}" style="--c:${corSit(a.tipo === 'bloqueio' ? 'bloqueio' : a.situacao)};top:${(i - gIni) * PPM}px;height:${Math.max(h, 18)}px;left:calc(${l * 100 / n}% + 2px);width:calc(${100 / n}% - 4px)" title="${esc(hm(a.hora_ini) + ' ' + nome)}">
         <b>${hm(a.hora_ini)}${n === 1 ? '–' + hm(a.hora_fim) : ''}</b><span class="n">${esc(nome)}</span>${linhas >= 3 && a.procedimento ? `<span class="p">${esc(a.procedimento)}</span>` : ''}${a.tipo === 'consulta' && a.situacao !== 'agendado' && linhas >= (a.procedimento ? 4 : 3) ? `<i>${SITU[a.situacao]}</i>` : ''}</button>`;
     }).join('');
     const agora = d === hoje() ? (() => { const n = new Date(), m = n.getHours() * 60 + n.getMinutes(); return m >= gIni && m <= gFim ? `<div class="ag-agora" style="top:${(m - gIni) * PPM}px"></div>` : ''; })() : '';
@@ -850,8 +851,8 @@ async function miniCal(selIni, selFim) {
 /* ----- cores das situações ----- */
 function formCores() {
   if (!pode.editar()) return;
-  abrirModal('Cores da agenda', `<div class="note">Escolha a cor de cada situação. Ela aparece nas consultas da agenda, para todas as pessoas.</div>
-    ${Object.entries(SITU).map(([k, n]) => `<label class="cor-l"><input type="color" data-cor="${k}" value="${corSit(k)}"><span>${n}</span><em class="ag-ev-ex" style="--c:${corSit(k)}">08:00 Paciente</em></label>`).join('')}`,
+  abrirModal('Cores da agenda', `<div class="note">Escolha a cor de cada situação e dos horários bloqueados. Ela aparece nas consultas da agenda, para todas as pessoas.</div>
+    ${Object.entries(NOMES_COR).map(([k, n]) => `<label class="cor-l"><input type="color" data-cor="${k}" value="${corSit(k)}"><span>${n}</span><em class="ag-ev-ex${k === 'bloqueio' ? ' bl' : ''}" style="--c:${corSit(k)}">${k === 'bloqueio' ? '12:00 Folga' : '08:00 Paciente'}</em></label>`).join('')}`,
     [{ t: 'Salvar cores', c: 'pri', f: async () => {
       const v = {}; document.querySelectorAll('[data-cor]').forEach(i => v[i.dataset.cor] = i.value);
       const { error } = await db.from('config').update({ valor: v }).eq('chave', 'agenda_cores'); if (error) throw error;
