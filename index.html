@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Oralis — Consultório Dra. Ana Clara Modesto</title>
+<meta name="description" content="Oralis: controle financeiro do consultório. Criado por Alex Ferreira de Souza.">
+<meta name="theme-color" content="#0f5a5e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f6f4ef; --card:#ffffff; --ink:#1d2a2b; --muted:#6b7778; --line:#e4e0d6;
+  --pri:#0f5a5e; --pri-2:#0b4447; --pri-soft:#e3efee; --acc:#d9775a; --acc-soft:#fbeae4;
+  --ok:#2f7d4f; --ok-soft:#e4f2e9; --bad:#b43c3c; --bad-soft:#f8e5e5; --warn:#a86b12; --warn-soft:#fbf0dc;
+  --r:14px; --sh:0 1px 2px rgba(20,40,40,.06),0 4px 16px rgba(20,40,40,.05);
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#101718; --card:#182122; --ink:#e7eeee; --muted:#93a1a2; --line:#28373a;
+  --pri:#5fb3b0; --pri-2:#7cc6c2; --pri-soft:#1c3233; --acc:#e89a80; --acc-soft:#3a2620;
+  --ok:#6cc08e; --ok-soft:#183026; --bad:#e58080; --bad-soft:#3a1d1d; --warn:#e0ad5a; --warn-soft:#33281a;
+  --sh:0 1px 2px rgba(0,0,0,.3);
+}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:600;margin:0;letter-spacing:-.01em}
+a{color:var(--pri)}
+.hide{display:none!important}
+/* layout */
+#app{display:flex;min-height:100vh}
+#side{width:232px;flex:none;background:var(--card);border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 18px}
+.brand img{width:36px;height:36px}
+.brand b{font-family:Fraunces,serif;font-size:21px;display:block;line-height:1}
+.brand small{color:var(--muted);font-size:11.5px}
+.nav{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;border:0;background:none;cursor:pointer;text-align:left;width:100%;color:var(--muted);font-weight:500}
+.nav svg{width:19px;height:19px;flex:none}
+.nav:hover{background:var(--pri-soft);color:var(--ink)}
+.nav.on{background:var(--pri);color:#fff}
+@media (prefers-color-scheme:dark){.nav.on{color:#0c1a1b}}
+.side-foot{margin-top:auto;font-size:12px;color:var(--muted);padding:8px}
+.side-foot .me{font-weight:600;color:var(--ink)}
+main{flex:1;min-width:0;padding:26px 30px 100px;max-width:1180px}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.top h1{font-size:26px;margin-right:auto}
+#bottom{display:none}
+@media (max-width:820px){
+  #side{display:none}
+  main{padding:16px 14px 96px}
+  .top h1{font-size:22px}
+  #bottom{display:flex;position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom));z-index:20;justify-content:space-around}
+  #bottom .nav{flex-direction:column;gap:2px;font-size:11px;padding:6px 4px;width:auto;flex:1;align-items:center}
+  #bottom .nav.on{background:none;color:var(--pri)}
+  .mobile-head{display:flex!important}
+}
+.mobile-head{display:none;align-items:center;gap:10px;margin-bottom:10px}
+.mobile-head img{width:30px}
+.mobile-head b{font-family:Fraunces,serif;font-size:19px}
+.mobile-head .sp{flex:1}
+/* controls */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--line);background:var(--card);padding:9px 14px;border-radius:10px;cursor:pointer;font-weight:600;font-size:14px;white-space:nowrap}
+.btn:hover{border-color:var(--pri)}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+.btn.acc{background:var(--acc);border-color:var(--acc);color:#fff}
+@media (prefers-color-scheme:dark){.btn.pri,.btn.acc{color:#0c1a1b}}
+.btn.ghost{border-color:transparent;background:none}
+.btn.danger{color:var(--bad);border-color:var(--bad-soft)}
+.btn.sm{padding:6px 10px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:default}
+.btn svg{width:17px;height:17px}
+input,select,textarea{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 11px;width:100%;min-height:40px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--pri-soft);border-color:var(--pri)}
+label.f{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;color:var(--muted)}
+label.f span.h{font-weight:400;font-size:12px}
+.grid{display:grid;gap:12px}
+.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}
+@media (max-width:620px){.g2,.g3{grid-template-columns:1fr}}
+.mes{display:flex;align-items:center;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:3px}
+.mes b{min-width:128px;text-align:center;font-weight:600;text-transform:capitalize}
+.mes button{border:0;background:none;cursor:pointer;padding:6px 9px;border-radius:8px;color:var(--muted)}
+.mes button:hover{background:var(--pri-soft);color:var(--ink)}
+.search{max-width:260px}
+/* cards */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh)}
+.pad{padding:18px}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px}
+@media (max-width:820px){.kpis{grid-template-columns:1fr 1fr}}
+.kpi{padding:16px}
+.kpi small{display:block;color:var(--muted);font-size:12.5px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.kpi .v{font-size:24px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums}
+.kpi .s{font-size:12.5px;color:var(--muted);margin-top:2px}
+.kpi.in .v{color:var(--ok)}.kpi.out .v{color:var(--bad)}
+.kpi.split{background:var(--pri);color:#fff;border-color:var(--pri)}
+.kpi.split small,.kpi.split .s{color:rgba(255,255,255,.8)}
+@media (prefers-color-scheme:dark){.kpi.split{color:#0c1a1b}.kpi.split small,.kpi.split .s{color:rgba(0,0,0,.65)}}
+.row2{display:grid;grid-template-columns:1.4fr 1fr;gap:14px}
+@media (max-width:900px){.row2{grid-template-columns:1fr}}
+.card h3{font-size:17px;margin-bottom:10px}
+/* lists */
+.list{display:flex;flex-direction:column}
+.it{display:grid;grid-template-columns:78px 1fr auto;gap:12px;align-items:center;padding:11px 16px;border-top:1px solid var(--line);cursor:pointer}
+.it:first-child{border-top:0}
+.it:hover{background:var(--pri-soft)}
+.it .d{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.it .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it .sub{color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it .val{font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+.it .val small{display:block;font-weight:500;color:var(--muted);font-size:12px}
+.val.in{color:var(--ok)}.val.out{color:var(--bad)}
+.listhead{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);font-size:13.5px;color:var(--muted)}
+.listhead b{color:var(--ink);font-variant-numeric:tabular-nums}
+.empty{padding:40px 16px;text-align:center;color:var(--muted)}
+.tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11.5px;font-weight:600;background:var(--pri-soft);color:var(--pri-2)}
+.tag.acc{background:var(--acc-soft);color:var(--acc)}
+.tag.warn{background:var(--warn-soft);color:var(--warn)}
+.tag.gray{background:var(--line);color:var(--muted)}
+table.t{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+table.t th,table.t td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+table.t th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:600;position:sticky;top:0;background:var(--card)}
+table.t td:first-child,table.t th:first-child{text-align:left}
+table.t tr.tot td{font-weight:700;border-top:2px solid var(--line)}
+table.t tr.cur td{background:var(--pri-soft)}
+table.t td.neg{color:var(--bad)}
+.scroll{overflow:auto}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.tabs button{border:1px solid var(--line);background:var(--card);padding:7px 13px;border-radius:99px;cursor:pointer;font-weight:600;font-size:13.5px;color:var(--muted)}
+.tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+/* modal */
+#modal{position:fixed;inset:0;background:rgba(10,25,25,.45);display:flex;align-items:flex-start;justify-content:center;z-index:50;padding:40px 14px;overflow:auto}
+#modal .box{background:var(--card);border-radius:18px;width:100%;max-width:560px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+#modal .mh{display:flex;align-items:center;justify-content:space-between;padding:16px 18px;border-bottom:1px solid var(--line)}
+#modal .mh h2{font-size:20px}
+#modal .mb{padding:18px;display:flex;flex-direction:column;gap:12px}
+#modal .mf{display:flex;gap:8px;justify-content:flex-end;padding:14px 18px;border-top:1px solid var(--line);flex-wrap:wrap}
+#modal .mf .l{margin-right:auto}
+@media (max-width:620px){#modal{padding:0;align-items:flex-end}#modal .box{border-radius:18px 18px 0 0;max-height:94vh;overflow:auto}}
+.seg{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px}
+.seg button{flex:1;border:0;background:none;padding:7px;border-radius:8px;cursor:pointer;font-weight:600;font-size:13.5px;color:var(--muted)}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:var(--sh)}
+.note{font-size:12.5px;color:var(--muted)}
+.note.warn{color:var(--warn)}
+.money{font-size:22px;font-weight:700;text-align:right}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;z-index:60;box-shadow:0 8px 30px rgba(0,0,0,.25);max-width:90vw}
+#toast.err{background:var(--bad);color:#fff}
+.fab{position:fixed;right:20px;bottom:24px;z-index:15;display:flex;gap:8px}
+@media (max-width:820px){.fab{bottom:84px;right:14px}}
+.fab .btn{box-shadow:0 6px 20px rgba(0,0,0,.18);padding:12px 16px}
+/* auth */
+#auth{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(1200px 500px at 20% -10%,var(--pri-soft),transparent),var(--bg)}
+#auth .card{width:100%;max-width:400px;padding:28px}
+#auth .logo{display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:20px;text-align:center}
+#auth .logo img{width:64px}
+#auth .logo h1{font-size:30px}
+#auth .logo p{margin:0;color:var(--muted);font-size:13.5px}
+.foot{margin-top:18px;text-align:center;color:var(--muted);font-size:12px}
+.chart{width:100%;height:auto;display:block}
+.chart text{fill:var(--muted);font-size:10px;font-family:Inter,sans-serif}
+.legend{display:flex;gap:14px;font-size:12.5px;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.cats .r{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:13.5px}
+.cats .r .n{width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cats .r .b{flex:1;height:8px;background:var(--line);border-radius:9px;overflow:hidden}
+.cats .r .b i{display:block;height:100%;background:var(--acc);border-radius:9px}
+.cats .r .v{width:90px;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.diff{font-size:12.5px;color:var(--muted)}
+.diff b{color:var(--ink);font-weight:600}
+.pill-row{display:flex;gap:6px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div id="auth" class="hide">
+  <div class="card">
+    <div class="logo"><img src="icon.svg" alt=""><h1>Oralis</h1><p id="authSub">Consultório Dra. Ana Clara Modesto</p></div>
+    <div id="authBox"></div>
+    <div class="foot">Criado por Alex Ferreira de Souza</div>
+  </div>
+</div>
+<div id="app" class="hide">
+  <aside id="side">
+    <div class="brand"><img src="icon.svg" alt=""><div><b>Oralis</b><small id="sideClinic">Consultório</small></div></div>
+    <div id="navSide"></div>
+    <div class="side-foot"><div class="me" id="meName"></div><div id="meLevel"></div><button class="btn sm ghost" id="btnSenha" style="padding-left:0">Trocar senha</button><br><button class="btn sm ghost" id="btnSair" style="padding-left:0">Sair</button><div style="margin-top:10px">Criado por Alex Ferreira de Souza</div></div>
+  </aside>
+  <main id="main"></main>
+  <nav id="bottom"></nav>
+</div>
+<div id="modal" class="hide"></div>
+<div id="toast" class="hide"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
