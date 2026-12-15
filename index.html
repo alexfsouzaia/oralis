@@ -6,7 +6,21 @@
 <title>Oralis — Consultório Dra. Ana Clara Modesto</title>
 <meta name="description" content="Oralis: controle financeiro do consultório. Criado por Alex Ferreira de Souza.">
 <meta name="theme-color" content="#c4467a">
-<script>try{document.documentElement.dataset.theme=localStorage.getItem('oralis-tema')||'dark'}catch(e){document.documentElement.dataset.theme='dark'}</script>
+<script>
+/* modo claro / escuro — fica aqui na própria tela para funcionar mesmo se o aparelho tiver uma versão antiga do app.js guardada */
+(function(){
+  var r=document.documentElement;
+  try{r.dataset.theme=localStorage.getItem('oralis-tema')||'dark'}catch(e){r.dataset.theme='dark'}
+  function barra(){var m=document.querySelector('meta[name=theme-color]');if(m)m.content=r.dataset.theme==='light'?'#c4467a':'#1d1622'}
+  window.alternarTema=function(){
+    var n=r.dataset.theme==='light'?'dark':'light';r.dataset.theme=n;
+    try{localStorage.setItem('oralis-tema',n)}catch(e){}
+    barra();var t=n==='light'?'Modo claro ativado':'Modo escuro ativado';
+    if(typeof toast==='function')toast(t);
+  };
+  document.addEventListener('DOMContentLoaded',barra);
+})();
+</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="marca.png" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">

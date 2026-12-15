@@ -49,14 +49,6 @@ const I = {
 
 /* ---------- início ---------- */
 document.addEventListener('DOMContentLoaded', iniciar);
-/* ---------- modo claro / escuro (mesma lógica do Bov Control: botão sol/lua, escolha guardada no aparelho) ---------- */
-function corBarra() { const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = document.documentElement.dataset.theme === 'light' ? '#c4467a' : '#1d1622'; }
-function alternarTema() {
-  const r = document.documentElement, n = r.dataset.theme === 'light' ? 'dark' : 'light';
-  r.dataset.theme = n; try { localStorage.setItem('oralis-tema', n); } catch (e) {}
-  corBarra(); toast(n === 'light' ? 'Modo claro ativado' : 'Modo escuro ativado');
-}
-corBarra();
 
 async function iniciar() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
