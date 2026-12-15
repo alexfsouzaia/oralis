@@ -11,5 +11,5 @@ Criado por Alex Ferreira de Souza.
 - Dados e login: Supabase, projeto `oralis` (`config.js` aponta para ele)
 - Estrutura do banco e regras de acesso: pasta `supabase/`
 
-Níveis de acesso: Administrador, Gerente, Operador e Consulta. Quem se cadastra só vê algo depois que o Administrador libera.
+Níveis de acesso: Administrador, Dentista, Operador e Consulta. Quem se cadastra só vê algo depois que o Administrador libera.
 Os dados do consultório ficam só no Supabase, protegidos por login e pelas regras de acesso. Nenhum dado de paciente fica neste repositório.

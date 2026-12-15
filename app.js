@@ -30,7 +30,7 @@ const fmtValorInput = v => v == null || v === '' ? '' : Number(v).toFixed(2).rep
 const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 function toast(msg, err) { const t = $('#toast'); t.textContent = msg; t.className = err ? 'err' : ''; clearTimeout(toast.h); toast.h = setTimeout(() => t.className = 'hide', err ? 5000 : 2600); }
 function erro(e) { console.error(e); let m = e?.message || String(e); if (/row-level security|42501|permission/i.test(m)) m = 'Você não tem permissão para fazer isso.'; if (/Failed to fetch|NetworkError/i.test(m)) m = 'Sem conexão com a internet. Tente de novo.'; toast(m, true); }
-const NIVEIS = { admin: 'Administrador', gerente: 'Gerente', operador: 'Operador', consulta: 'Consulta' };
+const NIVEIS = { admin: 'Administrador', gerente: 'Dentista', operador: 'Operador', consulta: 'Consulta' };
 const pode = { ver: () => !!nivel, lancar: () => ['admin', 'gerente', 'operador'].includes(nivel), editar: () => ['admin', 'gerente'].includes(nivel), admin: () => nivel === 'admin', financeiro: () => ['admin', 'gerente', 'consulta'].includes(nivel) };
 const pct = () => N(S.cfg.pct_profissional ?? 40);
 
@@ -306,7 +306,7 @@ function formEntrada(r) {
     <label class="f">Forma de pagamento<select id="eForma" ${ro ? 'disabled' : ''}>${opts(formas, r.forma, '—')}</select></label>
     <label class="f">Observação<input id="eObs" value="${esc(r.obs || '')}" ${ro ? 'disabled' : ''}></label>
     ${!novo ? `<div class="note">Lançado em ${new Date(r.criado_em).toLocaleString('pt-BR')}${r.atualizado_em && r.atualizado_em !== r.criado_em ? ' · alterado em ' + new Date(r.atualizado_em).toLocaleString('pt-BR') : ''}</div>` : ''}
-    ${ro ? '<div class="note warn">Somente Administrador e Gerente podem alterar ou excluir lançamentos.</div>' : ''}`;
+    ${ro ? '<div class="note warn">Somente Administrador e Dentista podem alterar ou excluir lançamentos.</div>' : ''}`;
   const botoes = ro ? [] : [{ t: novo ? 'Lançar entrada' : 'Salvar', c: 'pri', f: () => salvarEntrada(r, novo, false) }];
   if (novo && !ro) botoes.unshift({ t: 'Lançar e fazer outra', f: () => salvarEntrada(r, novo, true) });
   abrirModal(novo ? 'Nova entrada' : 'Entrada', corpo, botoes, !novo && pode.editar() ? [{ t: 'Excluir', c: 'danger', f: () => excluir('entradas', r.id, 'esta entrada') }] : []);
@@ -364,7 +364,7 @@ function formSaida(r) {
     <datalist id="dlParc"><option value="À vista">${[2, 3, 4, 5, 6, 10, 12].map(n => `<option value="${n}x">`).join('')}</datalist>
     <label class="f">Observação<input id="sObs" value="${esc(r.obs || '')}" ${ro ? 'disabled' : ''}></label>
     ${!novo ? `<div class="note">Lançado em ${new Date(r.criado_em).toLocaleString('pt-BR')}</div>` : ''}
-    ${ro ? '<div class="note warn">Somente Administrador e Gerente podem alterar ou excluir lançamentos.</div>' : ''}`;
+    ${ro ? '<div class="note warn">Somente Administrador e Dentista podem alterar ou excluir lançamentos.</div>' : ''}`;
   const botoes = ro ? [] : [{ t: novo ? 'Lançar saída' : 'Salvar', c: 'acc', f: () => salvarSaida(r, novo, false) }];
   if (novo && !ro) botoes.unshift({ t: 'Lançar e fazer outra', f: () => salvarSaida(r, novo, true) });
   abrirModal(novo ? 'Nova saída' : 'Saída', corpo, botoes, !novo && pode.editar() ? [{ t: 'Excluir', c: 'danger', f: () => excluir('saidas', r.id, 'esta saída') }] : []);
@@ -545,7 +545,7 @@ async function abaPessoas() {
     <div class="it" style="grid-template-columns:1fr auto;cursor:default"><div style="min-width:0"><div class="t">${esc(p.nome || '')} ${p.dono ? '<span class="tag acc">dono</span>' : ''} ${!p.nivel && !p.dono ? '<span class="tag warn">aguardando</span>' : ''}</div><div class="sub">${esc(p.email || '')}</div></div>
     <div class="pill-row">${p.dono ? '<span class="tag">Administrador</span>' : `<select data-niv="${p.id}" style="min-height:34px;padding:5px 8px;width:auto" ${p.id === eu.id ? 'disabled' : ''}><option value="">Sem acesso</option>${Object.entries(NIVEIS).map(([k, n]) => `<option value="${k}" ${p.nivel === k ? 'selected' : ''}>${n}</option>`).join('')}</select>`}
     ${eu.perfil.dono && !p.dono ? `<button class="btn sm ghost" data-ed="${p.id}">Editar</button>` : ''}</div></div>`).join('')}</div></div>
-  <div class="card pad" style="margin-top:12px"><h3>O que cada nível pode fazer</h3><div class="note" style="font-size:13.5px;line-height:1.7"><b>Administrador</b>: tudo, inclusive liberar pessoas e mudar as configurações.<br><b>Gerente</b>: tudo, menos liberar pessoas e mudar as configurações.<br><b>Operador</b>: lança entradas, saídas e pacientes; não altera nem exclui lançamentos e não vê o Início nem o Demonstrativo.<br><b>Consulta</b>: vê tudo, não altera nada.<br>Novas pessoas se cadastram pela tela de entrada do app e aparecem aqui como "aguardando".</div></div>`;
+  <div class="card pad" style="margin-top:12px"><h3>O que cada nível pode fazer</h3><div class="note" style="font-size:13.5px;line-height:1.7"><b>Administrador</b>: tudo, inclusive liberar pessoas e mudar as configurações.<br><b>Dentista</b>: tudo, menos liberar pessoas e mudar as configurações.<br><b>Operador</b>: lança entradas, saídas e pacientes; não altera nem exclui lançamentos e não vê o Início nem o Demonstrativo.<br><b>Consulta</b>: vê tudo, não altera nada.<br>Novas pessoas se cadastram pela tela de entrada do app e aparecem aqui como "aguardando".</div></div>`;
   document.querySelectorAll('[data-niv]').forEach(s => s.onchange = async () => { const { error } = await db.from('perfis').update({ nivel: s.value || null }).eq('id', s.dataset.niv); if (error) { erro(error); return abaPessoas(); } toast('Acesso atualizado.'); abaPessoas(); });
   document.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => { const p = data.find(x => x.id === b.dataset.ed);
     abrirModal('Editar pessoa', `<label class="f">Nome<input id="xN" value="${esc(p.nome || '')}"></label><label class="f">E-mail<input id="xE" type="email" value="${esc(p.email || '')}"></label>`,
