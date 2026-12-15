@@ -2,6 +2,7 @@
    Criado por Alex Ferreira de Souza. */
 'use strict';
 const C = window.ORALIS_CONFIG;
+const VERSAO_APP = '15/12/2026 16:50';
 let db, eu = null, nivel = null;
 const S = { cfg: {}, procs: [], cats: [], formas: [], pacs: [], view: 'inicio', mes: mesAtual(), ano: new Date().getFullYear(), busca: '', aba: 'procedimentos' };
 
@@ -53,7 +54,13 @@ const I = {
 document.addEventListener('DOMContentLoaded', iniciar);
 
 async function iniciar() {
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
+  ['#versaoApp', '#versaoLogin'].forEach(s => { const e = $(s); if (e) e.textContent = 'Versão ' + VERSAO_APP; });
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
+    // quando sair versão nova do app, recarrega uma vez sozinho para usá-la
+    let recarregou = false; const tinha = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (recarregou || !tinha) return; recarregou = true; location.reload(); });
+  }
   db = window.supabase.createClient(C.url, C.anonKey, { auth: { persistSession: true, autoRefreshToken: true } });
   $('#btnSair').onclick = sair;
   $('#btnSenha').onclick = trocarSenha;
@@ -504,7 +511,7 @@ async function telaAjustes() {
   if (pode.admin()) abas.push(['pessoas', 'Pessoas e acessos'], ['config', 'Configurações']);
   if (pode.editar()) abas.push(['historico', 'Histórico']);
   if (!abas.find(a => a[0] === S.aba)) S.aba = abas[0][0];
-  $('#main').innerHTML = cabecalho(pode.editar() ? 'Ajustes' : 'Mais') + `<div class="tabs">${abas.map(([k, n]) => `<button data-aba="${k}" class="${k === S.aba ? 'on' : ''}">${n}</button>`).join('')}</div><div id="aba"><div class="card"><div class="empty">Carregando…</div></div></div>`;
+  $('#main').innerHTML = cabecalho(pode.editar() ? 'Ajustes' : 'Mais') + `<div class="tabs">${abas.map(([k, n]) => `<button data-aba="${k}" class="${k === S.aba ? 'on' : ''}">${n}</button>`).join('')}</div><div id="aba"><div class="card"><div class="empty">Carregando…</div></div></div><div class="note" style="margin-top:18px;text-align:center">Oralis · versão ${VERSAO_APP}</div>`;
   document.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => { S.aba = b.dataset.aba; render(); });
   await ({ horarios: abaHorarios, procedimentos: abaProcs, categorias: abaCats, formas: abaFormas, fixas: abaFixas, pessoas: abaPessoas, config: abaConfig, historico: abaHistorico }[S.aba])();
 }
