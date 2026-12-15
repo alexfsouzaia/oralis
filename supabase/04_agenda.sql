@@ -92,3 +92,12 @@ begin
   exception when duplicate_object then null;
   end;
 end $$;
+
+-- Cores das situações da agenda (podem ser mudadas por Administrador e Dentista)
+insert into public.config (chave, valor) values
+  ('agenda_cores', '{"agendado":"#7a5e8b","confirmado":"#2f9e5a","atendido":"#c4467a","faltou":"#d64545","desmarcado":"#9a8fa3"}')
+on conflict (chave) do nothing;
+drop policy if exists cfg_upd_agenda on public.config;
+create policy cfg_upd_agenda on public.config for update to authenticated
+  using (public.pode_editar() and chave in ('clinica_abre', 'clinica_fecha', 'agenda_duracao', 'agenda_cores'))
+  with check (public.pode_editar() and chave in ('clinica_abre', 'clinica_fecha', 'agenda_duracao', 'agenda_cores'));

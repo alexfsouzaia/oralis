@@ -44,7 +44,6 @@ const I = {
   ajustes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
   agenda: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="M7.5 14h3M7.5 17.5h3M13.5 14h3"/></svg>',
   relogio: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
-  whats: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.6.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.3 2.2 2.2 0 0 0 .1-1.3c0-.1-.2-.2-.4-.3z"/></svg>',
   mais: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   xls: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M9 13l4 5M13 13l-4 5"/></svg>',
   x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>'
@@ -163,6 +162,7 @@ function montarNav() {
 }
 function ir(v) {
   S.view = v; S.busca = '';
+  $('#main').classList.toggle('largo', v === 'agenda');
   document.querySelectorAll('.nav').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   window.scrollTo(0, 0);
   render();
@@ -609,6 +609,8 @@ async function abaHistorico() {
 const DIAS = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
 const DIAS_C = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const SITU = { agendado: 'Agendado', confirmado: 'Confirmado', atendido: 'Atendido', faltou: 'Faltou', desmarcado: 'Desmarcado' };
+const CORES_PADRAO = { agendado: '#7a5e8b', confirmado: '#2f9e5a', atendido: '#c4467a', faltou: '#d64545', desmarcado: '#9a8fa3' };
+const corSit = s => { const c = (S.cfg.agenda_cores || {})[s]; return /^#[0-9a-f]{6}$/i.test(c || '') ? c : CORES_PADRAO[s]; };
 const hm = t => (t || '').slice(0, 5);
 const aMin = t => { if (!t) return null; const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 const deMin = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
@@ -648,7 +650,14 @@ async function telaAgenda() {
       <div class="seg mini"><button data-am="dia" class="${!semana ? 'on' : ''}">Dia</button><button data-am="semana" class="${semana ? 'on' : ''}">Semana</button></div>
       ${pode.lancar() ? `<button class="btn sm" id="agBloq">Bloquear horário</button><button class="btn sm pri" id="agNova">${I.mais}Consulta</button>` : ''}
     </div>`;
-  $('#main').innerHTML = cabecalho('Agenda', extra) + '<div class="card" id="agWrap"><div class="empty">Carregando…</div></div>';
+  $('#main').classList.add('largo');
+  $('#main').innerHTML = cabecalho('Agenda', extra) + `<div class="ag-lay"><div class="card" id="agWrap"><div class="empty">Carregando…</div></div>
+    <aside class="ag-lado"><details class="card ag-calc" id="agCalc" ${window.innerWidth > 1100 ? 'open' : ''}><summary>${I.agenda}<span>Calendário</span></summary><div id="agCal"></div></details>
+      <div class="card pad ag-cores"><div class="ag-cores-h"><h3>Situações</h3>${pode.editar() ? '<button class="btn sm ghost" id="agCores">Mudar cores</button>' : ''}</div>
+      ${Object.entries(SITU).map(([k, n]) => `<div class="ag-sw"><i style="background:${corSit(k)}"></i>${n}</div>`).join('')}<div class="ag-sw"><i class="bl"></i>Horário bloqueado</div></div></aside></div>`;
+  $('#agCores') && ($('#agCores').onclick = formCores);
+  if (!S.calMes || S.calDe !== S.agDia) { S.calMes = S.agDia.slice(0, 7); S.calDe = S.agDia; }
+  miniCal(semana ? ini : S.agDia, semana ? fim : S.agDia).catch(erro);
   document.querySelectorAll('[data-ad]').forEach(b => b.onclick = () => { S.agDia = somaDias(S.agDia, +b.dataset.ad * (semana ? 7 : 1)); render(); });
   $('#agHoje').onclick = () => { S.agDia = hoje(); render(); };
   document.querySelectorAll('[data-am]').forEach(b => b.onclick = () => { S.agModo = b.dataset.am; render(); });
@@ -688,20 +697,20 @@ async function telaAgenda() {
     const blocos = itens.map(({ a, i, f, l, n }) => {
       const h = (f - i) * PPM, linhas = Math.floor((h - 6) / 15), cls = a.tipo === 'bloqueio' ? 'bloq' : a.situacao;
       const nome = a.tipo === 'bloqueio' ? (a.obs || 'Horário bloqueado') : (a.pacientes?.nome || 'Paciente');
-      return `<button class="ag-ev ${cls}" data-ag="${a.id}" style="top:${(i - gIni) * PPM}px;height:${Math.max(h, 18)}px;left:calc(${l * 100 / n}% + 2px);width:calc(${100 / n}% - 4px)" title="${esc(hm(a.hora_ini) + ' ' + nome)}">
+      return `<button class="ag-ev ${cls}" data-ag="${a.id}" style="${a.tipo === 'consulta' ? `--c:${corSit(a.situacao)};` : ''}top:${(i - gIni) * PPM}px;height:${Math.max(h, 18)}px;left:calc(${l * 100 / n}% + 2px);width:calc(${100 / n}% - 4px)" title="${esc(hm(a.hora_ini) + ' ' + nome)}">
         <b>${hm(a.hora_ini)}${n === 1 ? '–' + hm(a.hora_fim) : ''}</b><span class="n">${esc(nome)}</span>${linhas >= 3 && a.procedimento ? `<span class="p">${esc(a.procedimento)}</span>` : ''}${a.tipo === 'consulta' && a.situacao !== 'agendado' && linhas >= (a.procedimento ? 4 : 3) ? `<i>${SITU[a.situacao]}</i>` : ''}</button>`;
     }).join('');
     const agora = d === hoje() ? (() => { const n = new Date(), m = n.getHours() * 60 + n.getMinutes(); return m >= gIni && m <= gFim ? `<div class="ag-agora" style="top:${(m - gIni) * PPM}px"></div>` : ''; })() : '';
     return `<div class="ag-col" data-dia="${d}" style="height:${alt}px">${horas.map(m => `<div class="ag-linha" style="top:${(m - gIni) * PPM}px"></div><div class="ag-linha meia" style="top:${(m + 30 - gIni) * PPM}px"></div>`).join('')}${sombras}${agora}${blocos}</div>`;
   };
 
-  $('#agWrap').innerHTML = `<div class="listhead"><span>${resumoTxt}</span><span class="ag-leg"><i class="agendado"></i>Agendado <i class="confirmado"></i>Confirmado <i class="atendido"></i>Atendido <i class="faltou"></i>Faltou <i class="bloq"></i>Bloqueado</span></div>
+  $('#agWrap').innerHTML = `<div class="listhead"><span>${resumoTxt}</span></div>
     <div class="ag-scroll"><div class="ag-grade" style="--ncol:${dias.length}">
       <div class="ag-cab"><div></div>${dias.map(d => `<div class="${d === hoje() ? 'hoje' : ''}"${semana ? ` data-vd="${d}"` : ''}><small>${DIAS_C[diaSem(d)]}</small><b>${dataDe(d).getDate()}</b></div>`).join('')}</div>
       <div class="ag-corpo"><div class="ag-horas" style="height:${alt}px">${horas.map(m => `<span style="top:${(m - gIni) * PPM}px">${deMin(m)}</span>`).join('')}</div>${dias.map(coluna).join('')}</div>
     </div></div>
     ${!dias.length ? '<div class="empty">A profissional não atende nesta semana.</div>' : ''}
-    ${desm.length ? `<div class="ag-desm"><span>Desmarcadas:</span> ${desm.map(a => `<button class="tag gray" data-dm="${a.id}">${semana ? dCurto(a.data) + ' ' : ''}${hm(a.hora_ini)} ${esc(a.pacientes?.nome || '')}</button>`).join(' ')}</div>` : ''}`;
+    ${desm.length ? `<div class="ag-desm"><span>Desmarcadas:</span> ${desm.map(a => `<button class="tag gray" style="--c:${corSit('desmarcado')}" data-dm="${a.id}">${semana ? dCurto(a.data) + ' ' : ''}${hm(a.hora_ini)} ${esc(a.pacientes?.nome || '')}</button>`).join(' ')}</div>` : ''}`;
   document.querySelectorAll('[data-dm]').forEach(b => b.onclick = () => formConsulta(desm.find(a => a.id === b.dataset.dm)));
 
   document.querySelectorAll('[data-vd]').forEach(el => el.onclick = () => { S.agDia = el.dataset.vd; S.agModo = 'dia'; render(); });
@@ -716,17 +725,6 @@ async function telaAgenda() {
 }
 
 /* ----- consulta ----- */
-function telWhats(p) {
-  const t = String(p?.telefone || p?.telefone2 || '').replace(/\D/g, '');
-  if (t.length < 10 || /^(\d)\1+$/.test(t.slice(2))) return null;
-  return t.length <= 11 ? '55' + t : t;
-}
-function msgWhats(a) {
-  const nome = a.pacientes?.nome || '';
-  const quando = `${dataLonga(a.data).toLowerCase()}, às ${hm(a.hora_ini).replace(':', 'h')}`;
-  return `Olá! Aqui é do consultório da ${S.cfg.consultorio?.replace(/^Consultório\s*/i, '') || 'Dra. Ana Clara Modesto'}. Passando para lembrar da consulta de ${nome} na ${quando}${a.procedimento ? ` (${a.procedimento})` : ''}. Podemos confirmar? 😊`;
-}
-
 async function formConsulta(a, pre) {
   const novo = !a, ed = pode.lancar(), dis = ed ? '' : 'disabled';
   a = a || Object.assign({ data: hoje(), hora_ini: '08:00', situacao: 'agendado', tipo: 'consulta' }, pre || {});
@@ -734,7 +732,6 @@ async function formConsulta(a, pre) {
   const procs = S.procs.filter(p => p.ativo);
   let entrada = null;
   if (a.entrada) { const { data } = await db.from('entradas').select('valor,forma,data').eq('id', a.entrada).maybeSingle(); entrada = data; }
-  const wa = !novo ? telWhats(a.pacientes) : null;
   const corpo = `
     <label class="f">Paciente<input id="cPac" list="dlPacA" autocomplete="off" value="${esc(a.pacientes?.nome || '')}" ${dis}><span class="h" id="hPac"></span></label>
     <datalist id="dlPacA">${S.pacs.filter(p => p.ativo).map(p => `<option value="${esc(p.nome)}">`).join('')}</datalist>
@@ -742,10 +739,9 @@ async function formConsulta(a, pre) {
     <datalist id="dlProcA">${procs.map(p => `<option value="${esc(p.nome)}">${p.duracao_min ? p.duracao_min + ' min' : ''}</option>`).join('')}</datalist>
     <div class="grid g3"><label class="f">Data<input type="date" id="cData" value="${a.data}" ${dis}></label><label class="f">Início<input type="time" step="300" id="cIni" value="${ini}" ${dis}></label><label class="f">Fim<input type="time" step="300" id="cFim" value="${fim}" ${dis}></label></div>
     <div class="note" id="cAviso"></div>
-    ${!novo ? `<div><div style="font-size:13px;font-weight:600;color:var(--muted);margin-bottom:6px">Situação</div><div class="seg sit" id="cSit">${Object.entries(SITU).map(([k, n]) => `<button type="button" data-s="${k}" class="s-${k} ${k === a.situacao ? 'on' : ''}" ${dis}>${n}</button>`).join('')}</div></div>` : ''}
+    ${!novo ? `<div><div style="font-size:13px;font-weight:600;color:var(--muted);margin-bottom:6px">Situação</div><div class="seg sit" id="cSit">${Object.entries(SITU).map(([k, n]) => `<button type="button" data-s="${k}" style="--c:${corSit(k)}" class="${k === a.situacao ? 'on' : ''}" ${dis}>${n}</button>`).join('')}</div></div>` : ''}
     <label class="f">Observação<input id="cObs" value="${esc(a.obs || '')}" ${dis}></label>
-    ${!novo ? `<div class="ag-acoes">
-      ${wa ? `<a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/${wa}?text=${encodeURIComponent(msgWhats(a))}">${I.whats}Lembrete no WhatsApp</a>` : `<span class="note">Sem telefone na ficha para lembrete por WhatsApp.</span>`}
+    ${!novo && a.situacao === 'atendido' ? `<div class="ag-acoes">
       ${a.situacao === 'atendido' ? (entrada ? `<span class="tag ok">Pagamento lançado: ${R(entrada.valor)}${entrada.forma ? ' · ' + esc(entrada.forma) : ''}</span>` : pode.lancar() ? `<button class="btn sm" id="cPag">${I.mais}Lançar pagamento</button>` : '') : ''}
     </div>` : ''}
     ${!novo ? `<div class="note">Marcado em ${new Date(a.criado_em).toLocaleString('pt-BR')}</div>` : ''}
@@ -833,6 +829,36 @@ function formBloqueio(a, pre) {
     fecharModal(); S.agDia = d1; render();
   } }] : [], !novo && pode.lancar() ? [{ t: 'Desbloquear', c: 'danger', f: async () => { const { error } = pode.editar() ? await db.from('agendamentos').delete().eq('id', a.id) : await db.from('agendamentos').update({ situacao: 'desmarcado' }).eq('id', a.id); if (error) return erro(error); fecharModal(); toast('Horário liberado.'); render(); } }] : []);
   const t = () => $('#bHoras').classList.toggle('hide', $('#bTodo').checked); $('#bTodo').onchange = t; t();
+}
+
+/* ----- calendário do mês (ao lado da agenda) ----- */
+async function miniCal(selIni, selFim) {
+  const ym = S.calMes, prim = ym + '-01', ini = inicioSemana(prim), fimM = somaDias(fimMes(ym), -1), fim = somaDias(inicioSemana(fimM), 6);
+  const { data, error } = await db.from('agendamentos').select('data').eq('tipo', 'consulta').neq('situacao', 'desmarcado').gte('data', ini).lte('data', fim);
+  if (error) throw error;
+  const qtd = {}; (data || []).forEach(r => qtd[r.data] = (qtd[r.data] || 0) + 1);
+  const cel = []; for (let d = ini; d <= fim; d = somaDias(d, 1)) cel.push(d);
+  const el = $('#agCal'); if (!el) return;
+  el.innerHTML = `<div class="mc-h"><button data-cm="-1" aria-label="Mês anterior">‹</button><b>${mesNome(ym)}</b><button data-cm="1" aria-label="Próximo mês">›</button></div>
+    <div class="mc-g">${['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map(x => `<span class="mc-w">${x}</span>`).join('')}
+    ${cel.map(d => `<button data-cd="${d}" class="mc-d${d.slice(0, 7) !== ym ? ' fora' : ''}${d === hoje() ? ' hoje' : ''}${d >= selIni && d <= selFim ? ' sel' : ''}${d === selIni ? ' s1' : ''}${d === selFim ? ' s2' : ''}${!faixasDia(d).length ? ' off' : ''}" title="${dataLonga(d)}${qtd[d] ? ' · ' + qtd[d] + (qtd[d] === 1 ? ' consulta' : ' consultas') : ''}">${dataDe(d).getDate()}${qtd[d] ? '<i></i>' : ''}</button>`).join('')}</div>
+    <div class="mc-r"><span><i class="hj"></i>Hoje</span><span><i class="pt"></i>Tem consulta</span></div>`;
+  el.querySelectorAll('[data-cm]').forEach(b => b.onclick = e => { e.preventDefault(); S.calMes = somaMes(S.calMes, +b.dataset.cm); miniCal(selIni, selFim).catch(erro); });
+  el.querySelectorAll('[data-cd]').forEach(b => b.onclick = () => { S.agDia = b.dataset.cd; S.calMes = S.agDia.slice(0, 7); S.calDe = S.agDia; if (window.innerWidth <= 1100) S.calAberto = false; render(); });
+}
+
+/* ----- cores das situações ----- */
+function formCores() {
+  if (!pode.editar()) return;
+  abrirModal('Cores da agenda', `<div class="note">Escolha a cor de cada situação. Ela aparece nas consultas da agenda, para todas as pessoas.</div>
+    ${Object.entries(SITU).map(([k, n]) => `<label class="cor-l"><input type="color" data-cor="${k}" value="${corSit(k)}"><span>${n}</span><em class="ag-ev-ex" style="--c:${corSit(k)}">08:00 Paciente</em></label>`).join('')}`,
+    [{ t: 'Salvar cores', c: 'pri', f: async () => {
+      const v = {}; document.querySelectorAll('[data-cor]').forEach(i => v[i.dataset.cor] = i.value);
+      const { error } = await db.from('config').update({ valor: v }).eq('chave', 'agenda_cores'); if (error) throw error;
+      S.cfg.agenda_cores = v; fecharModal(); toast('Cores salvas.'); render();
+    } }],
+    [{ t: 'Restaurar padrão', f: async () => { document.querySelectorAll('[data-cor]').forEach(i => { i.value = CORES_PADRAO[i.dataset.cor]; i.dispatchEvent(new Event('input')); }); } }]);
+  document.querySelectorAll('[data-cor]').forEach(i => i.oninput = () => i.closest('label').querySelector('em').style.setProperty('--c', i.value));
 }
 
 /* ----- Ajustes → Horários ----- */
