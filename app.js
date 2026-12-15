@@ -59,7 +59,7 @@ function alternarTema() {
 corBarra();
 
 async function iniciar() {
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
   db = window.supabase.createClient(C.url, C.anonKey, { auth: { persistSession: true, autoRefreshToken: true } });
   $('#btnSair').onclick = sair;
   $('#btnSenha').onclick = trocarSenha;
