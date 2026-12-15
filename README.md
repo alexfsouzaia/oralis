@@ -13,3 +13,10 @@ Criado por Alex Ferreira de Souza.
 
 Níveis de acesso: Administrador, Dentista, Operador e Consulta. Quem se cadastra só vê algo depois que o Administrador libera.
 Os dados do consultório ficam só no Supabase, protegidos por login e pelas regras de acesso. Nenhum dado de paciente fica neste repositório.
+
+
+## Agenda (15/12/2026)
+- Tela **Agenda** com visão de dia e de semana, consultas, bloqueios (folga, feriado, curso) e situação de cada consulta.
+- Lembrete por WhatsApp e, ao marcar como atendido, abre o lançamento da entrada já preenchido.
+- Horários de atendimento em **Ajustes → Horários**; duração de cada procedimento em **Ajustes → Procedimentos**.
+- Estrutura do banco: `supabase/04_agenda.sql`.

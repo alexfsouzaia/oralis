@@ -1,5 +1,5 @@
 /* Oralis — guarda as telas do app no aparelho para abrir mais rápido. Os dados vêm sempre do banco. */
-const VERSAO = 'oralis-2026-12-15h';
+const VERSAO = 'oralis-2026-12-15i';
 const ARQUIVOS = ['./', './index.html', './app.js', './config.js', './apple-touch-icon.png', './icon-192.png', './logo.png', './marca.png', './manifest.webmanifest'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSAO).then(c => Promise.all(ARQUIVOS.map(u => c.add(u).catch(() => null)))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSAO).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

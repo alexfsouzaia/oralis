@@ -29,7 +29,7 @@ function parseValor(s) {
 const fmtValorInput = v => v == null || v === '' ? '' : Number(v).toFixed(2).replace('.', ',');
 const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 function toast(msg, err) { const t = $('#toast'); t.textContent = msg; t.className = err ? 'err' : ''; clearTimeout(toast.h); toast.h = setTimeout(() => t.className = 'hide', err ? 5000 : 2600); }
-function erro(e) { console.error(e); let m = e?.message || String(e); if (/row-level security|42501|permission/i.test(m)) m = 'Você não tem permissão para fazer isso.'; if (/Failed to fetch|NetworkError/i.test(m)) m = 'Sem conexão com a internet. Tente de novo.'; toast(m, true); }
+function erro(e) { console.error(e); let m = e?.message || String(e); if (/row-level security|42501|permission/i.test(m)) m = 'Você não tem permissão para fazer isso.'; if (/foreign key|23503/i.test(m)) m = 'Não é possível excluir: há registros ligados a este item (por exemplo, consultas na agenda).'; if (/Failed to fetch|NetworkError/i.test(m)) m = 'Sem conexão com a internet. Tente de novo.'; toast(m, true); }
 const NIVEIS = { admin: 'Administrador', gerente: 'Dentista', operador: 'Operador', consulta: 'Consulta' };
 const pode = { ver: () => !!nivel, lancar: () => ['admin', 'gerente', 'operador'].includes(nivel), editar: () => ['admin', 'gerente'].includes(nivel), admin: () => nivel === 'admin', financeiro: () => ['admin', 'gerente', 'consulta'].includes(nivel) };
 const pct = () => N(S.cfg.pct_profissional ?? 40);
@@ -42,6 +42,9 @@ const I = {
   pacientes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6.3"/></svg>',
   demo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
   ajustes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  agenda: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="M7.5 14h3M7.5 17.5h3M13.5 14h3"/></svg>',
+  relogio: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  whats: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.6.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.3 2.2 2.2 0 0 0 .1-1.3c0-.1-.2-.2-.4-.3z"/></svg>',
   mais: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   xls: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M9 13l4 5M13 13l-4 5"/></svg>',
   x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>'
@@ -122,7 +125,7 @@ async function entrou(user) {
   await carregarBase();
   montarNav();
   ouvirMudancas();
-  ir(pode.financeiro() ? 'inicio' : 'entradas');
+  ir(pode.financeiro() ? 'inicio' : 'agenda');
 }
 
 async function carregarBase() {
@@ -133,6 +136,7 @@ async function carregarBase() {
   ]);
   S.cfg = Object.fromEntries((cfg.data || []).map(r => [r.chave, r.valor]));
   S.procs = procs.data || []; S.cats = cats.data || []; S.formas = formas.data || [];
+  carregarHorarios().catch(() => {});
   const nome = S.cfg.consultorio || 'Consultório';
   $('#sideClinic').textContent = nome; $('#authSub').textContent = nome;
 }
@@ -146,6 +150,7 @@ async function carregarPacientes(silencioso) {
 function telas() {
   const t = [];
   if (pode.financeiro()) t.push(['inicio', 'Início']);
+  t.push(['agenda', 'Agenda']);
   t.push(['entradas', 'Entradas'], ['saidas', 'Saídas'], ['pacientes', 'Pacientes']);
   if (pode.financeiro()) t.push(['demo', 'Demonstrativo']);
   t.push(['ajustes', pode.editar() ? 'Ajustes' : 'Mais']);
@@ -163,7 +168,7 @@ function ir(v) {
   render();
 }
 function render() {
-  const f = { inicio: telaInicio, entradas: () => telaLancamentos('entradas'), saidas: () => telaLancamentos('saidas'), pacientes: telaPacientes, demo: telaDemo, ajustes: telaAjustes }[S.view];
+  const f = { inicio: telaInicio, agenda: telaAgenda, entradas: () => telaLancamentos('entradas'), saidas: () => telaLancamentos('saidas'), pacientes: telaPacientes, demo: telaDemo, ajustes: telaAjustes }[S.view];
   f && f().catch(erro);
 }
 function cabecalho(titulo, extra = '') {
@@ -180,6 +185,7 @@ function ouvirMudancas() {
   ouvindo = db.channel('mudancas')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'entradas' }, () => { clearTimeout(t); t = setTimeout(() => { if (!$('#modal').classList.contains('hide')) return; render(); }, 700); })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'saidas' }, () => { clearTimeout(t); t = setTimeout(() => { if (!$('#modal').classList.contains('hide')) return; render(); }, 700); })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'agendamentos' }, () => { clearTimeout(t); t = setTimeout(() => { if (!$('#modal').classList.contains('hide') || S.view !== 'agenda') return; render(); }, 700); })
     .subscribe();
 }
 
@@ -292,9 +298,10 @@ function confirmar(texto, okTxt = 'Excluir') {
 const opts = (lista, sel, vazio) => (vazio !== undefined ? `<option value="">${vazio}</option>` : '') + lista.map(v => `<option ${v === sel ? 'selected' : ''}>${esc(v)}</option>`).join('');
 
 /* ---------- entrada ---------- */
-function formEntrada(r) {
-  const novo = !r, ro = !novo && !pode.editar();
-  r = r || { data: hoje(), tipo: 'Odontológico', forma: 'Pix' };
+function formEntrada(r, pre) {
+  const novo = !r?.id, ro = !novo && !pode.editar();
+  if (novo) S.posEntrada = pre?.depois || null;
+  if (novo) r = Object.assign({ data: hoje(), tipo: 'Odontológico', forma: 'Pix' }, r || {}, pre || {});
   const nomeAtual = r.pacientes?.nome || r.pessoa || '';
   const tipos = S.cats.filter(c => c.tipo === 'entrada' && (c.ativo || c.nome === r.tipo)).map(c => c.nome);
   const formas = S.formas.filter(f => f.ativo || f.nome === r.forma).map(f => f.nome);
@@ -340,17 +347,18 @@ async function salvarEntrada(r, novo, outra) {
   } else pessoa = nome || null;
   const row = { data, tipo, paciente, pessoa, valor, descricao: $('#eDesc').value.trim() || null, forma: $('#eForma').value || null, obs: $('#eObs').value.trim() || null };
   if (!novo && data.slice(0, 7) !== (r.data || '').slice(0, 7)) row.competencia = data.slice(0, 7) + '-01';
-  const q = novo ? db.from('entradas').insert(row) : db.from('entradas').update(row).eq('id', r.id);
-  const { error } = await q; if (error) throw error;
+  const q = novo ? db.from('entradas').insert(row).select('id').single() : db.from('entradas').update(row).eq('id', r.id);
+  const { data: salvo, error } = await q; if (error) throw error;
   toast(novo ? 'Entrada lançada.' : 'Entrada salva.');
+  if (novo && S.posEntrada) { const f = S.posEntrada; S.posEntrada = null; try { await f(salvo.id); } catch (e) { erro(e); } if (!outra) { fecharModal(); if (S.view === 'agenda') render(); return; } }
   if (outra) { formEntrada({ data, tipo, forma: row.forma }); } else fecharModal();
   if (S.view === 'entradas' || S.view === 'inicio') { if (data.slice(0, 7) !== S.mes && S.view === 'entradas') S.mes = data.slice(0, 7); render(); }
 }
 
 /* ---------- saída ---------- */
 function formSaida(r) {
-  const novo = !r, ro = !novo && !pode.editar();
-  r = r || { data: hoje(), forma: 'Pix', parcelas: 'À vista' };
+  const novo = !r?.id, ro = !novo && !pode.editar();
+  if (novo) r = Object.assign({ data: hoje(), forma: 'Pix', parcelas: 'À vista' }, r || {});
   const comp = (r.competencia || r.data).slice(0, 7);
   const cats = S.cats.filter(c => c.tipo === 'saida' && (c.ativo || c.nome === r.categoria)).map(c => c.nome);
   const formas = S.formas.filter(f => f.ativo || f.nome === r.forma).map(f => f.nome);
@@ -419,8 +427,12 @@ async function telaPacientes() {
 async function fichaPaciente(p) {
   const novo = !p, ed = novo ? pode.lancar() : pode.editar();
   p = p || { ativo: true };
-  let hist = [];
-  if (!novo) { const { data } = await db.from('entradas').select('data,descricao,valor,forma').eq('paciente', p.id).order('data', { ascending: false }); hist = data || []; }
+  let hist = [], agds = [];
+  if (!novo) {
+    const [e, g] = await Promise.all([db.from('entradas').select('data,descricao,valor,forma').eq('paciente', p.id).order('data', { ascending: false }),
+      db.from('agendamentos').select('data,hora_ini,procedimento,situacao').eq('paciente', p.id).gte('data', hoje()).neq('situacao', 'desmarcado').order('data').order('hora_ini').limit(5)]);
+    hist = e.data || []; agds = g.data || [];
+  }
   const dis = ed ? '' : 'disabled';
   abrirModal(novo ? 'Novo paciente' : esc(p.nome), `
     <label class="f">Nome<input id="pNome" value="${esc(p.nome || '')}" ${dis}></label>
@@ -433,7 +445,8 @@ async function fichaPaciente(p) {
     <label class="f">Observação<input id="pObs" value="${esc(p.obs || '')}" ${dis}></label>
     ${!novo && pode.editar() ? `<label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="pAtivo" style="width:auto;min-height:0" ${p.ativo ? 'checked' : ''}> Ativo (aparece na lista ao lançar)</label>` : ''}
     ${!novo ? `<div><h3 style="font-size:16px;margin:6px 0">Lançamentos · ${R(hist.reduce((s, h) => s + N(h.valor), 0))}</h3>${hist.length ? `<div class="scroll" style="max-height:240px"><table class="t"><tbody>${hist.map(h => `<tr><td>${dBR(h.data)}</td><td style="text-align:left;white-space:normal">${esc(h.descricao || '')}</td><td>${R(h.valor)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="note">Nenhum lançamento.</div>'}</div>` : ''}
-    ${pode.lancar() ? `<button class="btn" id="pLanc">${I.mais}Lançar entrada para este paciente</button>` : ''}`,
+    ${!novo ? `<div><h3 style="font-size:16px;margin:6px 0">Próximas consultas</h3>${agds.length ? agds.map(g => `<div class="note">${dataLonga(g.data)} às ${hm(g.hora_ini)}${g.procedimento ? ' · ' + esc(g.procedimento) : ''} · ${SITU[g.situacao]}</div>`).join('') : '<div class="note">Nenhuma consulta marcada.</div>'}</div>` : ''}
+    <div class="pill-row">${pode.lancar() && !novo ? `<button class="btn" id="pAg">${I.agenda}Marcar consulta</button>` : ''}${pode.lancar() ? `<button class="btn" id="pLanc">${I.mais}Lançar entrada para este paciente</button>` : ''}</div>`,
     ed ? [{ t: 'Salvar', c: 'pri', f: async () => {
       const row = { nome: $('#pNome').value.trim(), telefone: $('#pTel').value.trim() || null, cpf: $('#pCpf').value.trim() || null, nascimento: $('#pNasc').value || null, responsavel: $('#pResp').value.trim() || null, obs: $('#pObs').value.trim() || null };
       for (const [k, id] of [['telefone2', 'pTel2'], ['cep', 'pCep'], ['rua', 'pRua'], ['numero', 'pNum'], ['bairro', 'pBairro'], ['cidade', 'pCidade'], ['pai', 'pPai'], ['mae', 'pMae']]) row[k] = $('#' + id).value.trim() || null;
@@ -444,6 +457,7 @@ async function fichaPaciente(p) {
       await carregarPacientes(); toast('Paciente salvo.'); fecharModal(); if (S.view === 'pacientes') render();
     } }] : [],
     !novo && pode.editar() && !hist.length ? [{ t: 'Excluir', c: 'danger', f: () => excluir('pacientes', p.id, 'este paciente') }] : []);
+  $('#pAg') && ($('#pAg').onclick = () => formConsulta(null, { data: hoje(), hora_ini: '08:00', pacientes: { nome: p.nome } }));
   $('#pLanc') && ($('#pLanc').onclick = () => { if (novo && !$('#pNome').value.trim()) return toast('Informe o nome.', true); const nome = novo ? $('#pNome').value.trim() : p.nome; formEntrada(); $('#ePessoa').value = nome; $('#ePessoa').dispatchEvent(new Event('input')); });
 }
 
@@ -485,22 +499,22 @@ async function exportarAno(linhas, t) {
 
 /* ---------- ajustes ---------- */
 async function telaAjustes() {
-  const abas = [['procedimentos', 'Procedimentos'], ['categorias', 'Categorias'], ['formas', 'Formas de pagamento']];
+  const abas = [['horarios', 'Horários'], ['procedimentos', 'Procedimentos'], ['categorias', 'Categorias'], ['formas', 'Formas de pagamento']];
   if (pode.editar() || nivel === 'consulta') abas.push(['fixas', 'Despesas fixas']);
   if (pode.admin()) abas.push(['pessoas', 'Pessoas e acessos'], ['config', 'Configurações']);
   if (pode.editar()) abas.push(['historico', 'Histórico']);
   if (!abas.find(a => a[0] === S.aba)) S.aba = abas[0][0];
   $('#main').innerHTML = cabecalho(pode.editar() ? 'Ajustes' : 'Mais') + `<div class="tabs">${abas.map(([k, n]) => `<button data-aba="${k}" class="${k === S.aba ? 'on' : ''}">${n}</button>`).join('')}</div><div id="aba"><div class="card"><div class="empty">Carregando…</div></div></div>`;
   document.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => { S.aba = b.dataset.aba; render(); });
-  await ({ procedimentos: abaProcs, categorias: abaCats, formas: abaFormas, fixas: abaFixas, pessoas: abaPessoas, config: abaConfig, historico: abaHistorico }[S.aba])();
+  await ({ horarios: abaHorarios, procedimentos: abaProcs, categorias: abaCats, formas: abaFormas, fixas: abaFixas, pessoas: abaPessoas, config: abaConfig, historico: abaHistorico }[S.aba])();
 }
 async function abaProcs() {
   const { data } = await db.from('procedimentos').select('*').order('nome'); S.procs = data || [];
-  $('#aba').innerHTML = `<div class="card"><div class="listhead"><span>${S.procs.length} procedimentos · o valor padrão é sugerido ao lançar</span>${pode.editar() ? `<button class="btn sm pri" id="nv">${I.mais}Novo</button>` : ''}</div><div class="list">${S.procs.map(p => `<div class="it" data-id="${p.id}" style="grid-template-columns:1fr auto"><div class="t">${esc(p.nome)} ${p.ativo ? '' : '<span class="tag gray">inativo</span>'}</div><div class="val">${p.valor_padrao ? R(p.valor_padrao) : '<span class="note">sem valor</span>'}</div></div>`).join('')}</div></div>`;
+  $('#aba').innerHTML = `<div class="card"><div class="listhead"><span>${S.procs.length} procedimentos · valor e duração são sugeridos ao lançar e ao agendar</span>${pode.editar() ? `<button class="btn sm pri" id="nv">${I.mais}Novo</button>` : ''}</div><div class="list">${S.procs.map(p => `<div class="it" data-id="${p.id}" style="grid-template-columns:1fr auto"><div class="t">${esc(p.nome)} ${p.ativo ? '' : '<span class="tag gray">inativo</span>'}</div><div class="val">${p.valor_padrao ? R(p.valor_padrao) : '<span class="note">sem valor</span>'}<small>${p.duracao_min ? p.duracao_min + ' min' : 'duração padrão'}</small></div></div>`).join('')}</div></div>`;
   const form = p => {
     if (!pode.editar()) return; p = p || { ativo: true };
-    abrirModal(p.id ? 'Procedimento' : 'Novo procedimento', `<label class="f">Nome<input id="xN" value="${esc(p.nome || '')}"></label><label class="f">Valor padrão (R$)<input id="xV" inputmode="decimal" value="${fmtValorInput(p.valor_padrao)}"></label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="xA" style="width:auto;min-height:0" ${p.ativo ? 'checked' : ''}> Ativo</label>`,
-      [{ t: 'Salvar', c: 'pri', f: async () => { const v = $('#xV').value.trim() ? parseValor($('#xV').value) : null; const row = { nome: $('#xN').value.trim(), valor_padrao: isNaN(v) ? null : v, ativo: $('#xA').checked }; if (!row.nome) return toast('Informe o nome.', true); const { error } = p.id ? await db.from('procedimentos').update(row).eq('id', p.id) : await db.from('procedimentos').insert(row); if (error) throw error; fecharModal(); toast('Salvo.'); abaProcs(); } }],
+    abrirModal(p.id ? 'Procedimento' : 'Novo procedimento', `<label class="f">Nome<input id="xN" value="${esc(p.nome || '')}"></label><div class="grid g2"><label class="f">Valor padrão (R$)<input id="xV" inputmode="decimal" value="${fmtValorInput(p.valor_padrao)}"></label><label class="f">Duração na agenda (min)<input id="xDu" type="number" min="5" max="600" step="5" placeholder="${duracaoPadrao()}" value="${p.duracao_min || ''}"></label></div><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="xA" style="width:auto;min-height:0" ${p.ativo ? 'checked' : ''}> Ativo</label>`,
+      [{ t: 'Salvar', c: 'pri', f: async () => { const v = $('#xV').value.trim() ? parseValor($('#xV').value) : null; const du = Math.round(+$('#xDu').value) || null; if (du && (du < 5 || du > 600)) return toast('A duração deve ficar entre 5 e 600 minutos.', true); const row = { nome: $('#xN').value.trim(), valor_padrao: isNaN(v) ? null : v, duracao_min: du, ativo: $('#xA').checked }; if (!row.nome) return toast('Informe o nome.', true); const { error } = p.id ? await db.from('procedimentos').update(row).eq('id', p.id) : await db.from('procedimentos').insert(row); if (error) throw error; fecharModal(); toast('Salvo.'); abaProcs(); } }],
       p.id ? [{ t: 'Excluir', c: 'danger', f: async () => { if (!await confirmar('Excluir este procedimento da lista? Os lançamentos antigos não mudam.')) return; const { error } = await db.from('procedimentos').delete().eq('id', p.id); if (error) return erro(error); toast('Excluído.'); abaProcs(); } }] : []);
   };
   $('#nv') && ($('#nv').onclick = () => form());
@@ -553,7 +567,7 @@ async function abaPessoas() {
     <div class="it" style="grid-template-columns:1fr auto;cursor:default"><div style="min-width:0"><div class="t">${esc(p.nome || '')} ${p.dono ? '<span class="tag acc">dono</span>' : ''} ${!p.nivel && !p.dono ? '<span class="tag warn">aguardando</span>' : ''}</div><div class="sub">${esc(p.email || '')}</div></div>
     <div class="pill-row">${p.dono ? '<span class="tag">Administrador</span>' : `<select data-niv="${p.id}" style="min-height:34px;padding:5px 8px;width:auto" ${p.id === eu.id ? 'disabled' : ''}><option value="">Sem acesso</option>${Object.entries(NIVEIS).map(([k, n]) => `<option value="${k}" ${p.nivel === k ? 'selected' : ''}>${n}</option>`).join('')}</select>`}
     ${eu.perfil.dono && !p.dono ? `<button class="btn sm ghost" data-ed="${p.id}">Editar</button>` : ''}</div></div>`).join('')}</div></div>
-  <div class="card pad" style="margin-top:12px"><h3>O que cada nível pode fazer</h3><div class="note" style="font-size:13.5px;line-height:1.7"><b>Administrador</b>: tudo, inclusive liberar pessoas e mudar as configurações.<br><b>Dentista</b>: tudo, menos liberar pessoas e mudar as configurações.<br><b>Operador</b>: lança entradas, saídas e pacientes; não altera nem exclui lançamentos e não vê o Início nem o Demonstrativo.<br><b>Consulta</b>: vê tudo, não altera nada.<br>Novas pessoas se cadastram pela tela de entrada do app e aparecem aqui como "aguardando".</div></div>`;
+  <div class="card pad" style="margin-top:12px"><h3>O que cada nível pode fazer</h3><div class="note" style="font-size:13.5px;line-height:1.7"><b>Administrador</b>: tudo, inclusive liberar pessoas e mudar as configurações.<br><b>Dentista</b>: tudo, menos liberar pessoas e mudar as configurações.<br><b>Operador</b>: marca, remarca e muda a situação das consultas na agenda; lança entradas, saídas e pacientes; não altera nem exclui lançamentos, não exclui consultas e não vê o Início nem o Demonstrativo.<br><b>Consulta</b>: vê tudo, inclusive a agenda, e não altera nada.<br>Novas pessoas se cadastram pela tela de entrada do app e aparecem aqui como "aguardando".</div></div>`;
   document.querySelectorAll('[data-niv]').forEach(s => s.onchange = async () => { const { error } = await db.from('perfis').update({ nivel: s.value || null }).eq('id', s.dataset.niv); if (error) { erro(error); return abaPessoas(); } toast('Acesso atualizado.'); abaPessoas(); });
   document.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => { const p = data.find(x => x.id === b.dataset.ed);
     abrirModal('Editar pessoa', `<label class="f">Nome<input id="xN" value="${esc(p.nome || '')}"></label><label class="f">E-mail<input id="xE" type="email" value="${esc(p.email || '')}"></label>`,
@@ -578,13 +592,292 @@ async function abaConfig() {
 }
 async function abaHistorico() {
   const { data, error } = await db.from('historico').select('*').order('em', { ascending: false }).limit(200); if (error) throw error;
-  const nomes = { entradas: 'Entrada', saidas: 'Saída', pacientes: 'Paciente', procedimentos: 'Procedimento', recorrentes: 'Despesa fixa', perfis: 'Pessoa', categorias: 'Categoria' };
-  const ign = ['id', 'criado_em', 'criado_por', 'atualizado_em', 'competencia', 'paciente'];
-  const rotulo = r => { const o = r.depois || r.antes || {}; return o.nome || o.pessoa || o.credor || o.descricao || o.categoria || ''; };
+  const nomes = { entradas: 'Entrada', saidas: 'Saída', pacientes: 'Paciente', procedimentos: 'Procedimento', recorrentes: 'Despesa fixa', perfis: 'Pessoa', categorias: 'Categoria', agendamentos: 'Agenda' };
+  const ign = ['id', 'criado_em', 'criado_por', 'atualizado_em', 'competencia', 'paciente', 'entrada'];
+  const rotulo = r => { const o = r.depois || r.antes || {}; return o.nome || o.pessoa || o.credor || o.descricao || o.categoria || (o.hora_ini ? (o.tipo === 'bloqueio' ? 'bloqueio ' : '') + dBR(o.data) + ' ' + hm(o.hora_ini) + (o.procedimento ? ' · ' + o.procedimento : '') : '') || ''; };
   const dif = r => {
     if (r.acao !== 'alteração') { const o = r.depois || r.antes || {}; return [o.data ? dBR(o.data) : '', o.valor ? R(o.valor) : '', o.descricao || '', o.nivel ? 'nível: ' + (NIVEIS[o.nivel] || o.nivel) : ''].filter(Boolean).map(esc).join(' · '); }
     return Object.keys(r.depois || {}).filter(k => !ign.includes(k) && JSON.stringify(r.antes[k]) !== JSON.stringify(r.depois[k])).map(k => `${esc(k)}: <b>${esc(fmtH(k, r.antes[k]))}</b> → <b>${esc(fmtH(k, r.depois[k]))}</b>`).join(' · ');
   };
-  const fmtH = (k, v) => v == null || v === '' ? '(vazio)' : k === 'valor' ? R(v) : k === 'data' ? dBR(v) : k === 'nivel' ? (NIVEIS[v] || v) : String(v);
+  const fmtH = (k, v) => v == null || v === '' ? '(vazio)' : k === 'valor' ? R(v) : k === 'data' ? dBR(v) : k === 'nivel' ? (NIVEIS[v] || v) : k === 'situacao' ? (SITU[v] || v) : /^hora_/.test(k) ? hm(v) : String(v);
   $('#aba').innerHTML = `<div class="card"><div class="listhead"><span>Últimas 200 alterações</span></div>${data.length ? `<div class="list">${data.map(r => `<div class="it" style="grid-template-columns:120px 1fr;cursor:default"><div class="d">${new Date(r.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })}</div><div style="min-width:0"><div><b>${esc(r.usuario_nome || 'Sistema')}</b> · <span class="tag ${r.acao === 'exclusão' ? 'acc' : r.acao === 'inclusão' ? '' : 'warn'}">${r.acao}</span> ${nomes[r.tabela] || r.tabela} ${esc(rotulo(r))}</div><div class="diff">${dif(r)}</div></div></div>`).join('')}</div>` : '<div class="empty">Nenhuma alteração registrada ainda. Os dados importados da planilha não aparecem aqui.</div>'}</div>`;
+}
+
+/* =====================================================================
+   AGENDA — consultas e bloqueios da Dra. Ana Clara
+   ===================================================================== */
+const DIAS = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
+const DIAS_C = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const SITU = { agendado: 'Agendado', confirmado: 'Confirmado', atendido: 'Atendido', faltou: 'Faltou', desmarcado: 'Desmarcado' };
+const hm = t => (t || '').slice(0, 5);
+const aMin = t => { if (!t) return null; const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+const deMin = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+const isoDe = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+const dataDe = iso => new Date(iso + 'T12:00:00');
+const somaDias = (iso, n) => { const d = dataDe(iso); d.setDate(d.getDate() + n); return isoDe(d); };
+const diaSem = iso => dataDe(iso).getDay();
+const inicioSemana = iso => somaDias(iso, -((diaSem(iso) + 6) % 7)); // semana começa na segunda
+const dataLonga = iso => { const d = dataDe(iso); return DIAS[d.getDay()].replace('-feira', '') + ', ' + d.getDate() + ' de ' + MESES[d.getMonth()]; };
+const duracaoPadrao = () => N(S.cfg.agenda_duracao) || 30;
+const abre = () => aMin(S.cfg.clinica_abre || '07:00'), fecha = () => aMin(S.cfg.clinica_fecha || '21:00');
+const PPM = 1.8; // pixels por minuto na grade
+
+async function carregarHorarios() {
+  const { data, error } = await db.from('agenda_horarios').select('*').order('dia'); if (error) throw error;
+  S.horarios = data || []; return S.horarios;
+}
+const horarioDia = iso => (S.horarios || []).find(h => h.dia === diaSem(iso));
+// faixas em que a profissional atende num dia (em minutos)
+function faixasDia(iso) {
+  const h = horarioDia(iso); if (!h || !h.disponivel) return [];
+  const a = aMin(hm(h.inicio)), f = aMin(hm(h.fim));
+  if (h.almoco_ini && h.almoco_fim) return [[a, aMin(hm(h.almoco_ini))], [aMin(hm(h.almoco_fim)), f]].filter(x => x[1] > x[0]);
+  return [[a, f]];
+}
+const dentroDoHorario = (iso, ini, fim) => faixasDia(iso).some(([a, f]) => ini >= a && fim <= f);
+
+async function telaAgenda() {
+  if (!S.agDia) S.agDia = hoje();
+  if (!S.agModo) S.agModo = window.innerWidth > 820 ? 'semana' : 'dia';
+  const semana = S.agModo === 'semana';
+  const ini = semana ? inicioSemana(S.agDia) : S.agDia, fim = semana ? somaDias(ini, 6) : S.agDia;
+  const titulo = semana ? `${dataDe(ini).getDate()} ${MESES[dataDe(ini).getMonth()].slice(0, 3)} – ${dataDe(fim).getDate()} ${MESES[dataDe(fim).getMonth()].slice(0, 3)}` : dataLonga(S.agDia);
+  const extra = `<div class="ag-ctl">
+      <div class="mes"><button data-ad="-1" aria-label="Anterior">‹</button><b class="ag-tit">${titulo}</b><button data-ad="1" aria-label="Próximo">›</button></div>
+      <button class="btn sm" id="agHoje">Hoje</button>
+      <div class="seg mini"><button data-am="dia" class="${!semana ? 'on' : ''}">Dia</button><button data-am="semana" class="${semana ? 'on' : ''}">Semana</button></div>
+      ${pode.lancar() ? `<button class="btn sm" id="agBloq">Bloquear horário</button><button class="btn sm pri" id="agNova">${I.mais}Consulta</button>` : ''}
+    </div>`;
+  $('#main').innerHTML = cabecalho('Agenda', extra) + '<div class="card" id="agWrap"><div class="empty">Carregando…</div></div>';
+  document.querySelectorAll('[data-ad]').forEach(b => b.onclick = () => { S.agDia = somaDias(S.agDia, +b.dataset.ad * (semana ? 7 : 1)); render(); });
+  $('#agHoje').onclick = () => { S.agDia = hoje(); render(); };
+  document.querySelectorAll('[data-am]').forEach(b => b.onclick = () => { S.agModo = b.dataset.am; render(); });
+  $('#agNova') && ($('#agNova').onclick = () => formConsulta(null, { data: semana && (S.agDia < ini || S.agDia > fim) ? ini : S.agDia }));
+  $('#agBloq') && ($('#agBloq').onclick = () => formBloqueio(null, { data: S.agDia }));
+
+  const [, ag] = await Promise.all([carregarHorarios(), db.from('agendamentos').select('*, pacientes(nome,telefone,telefone2)').gte('data', ini).lte('data', fim).order('data').order('hora_ini')]);
+  if (ag.error) throw ag.error;
+  const todos = ag.data || [];
+  S.agLista = todos.filter(a => a.situacao !== 'desmarcado');
+  const desm = todos.filter(a => a.tipo === 'consulta' && a.situacao === 'desmarcado');
+  let dias = [];
+  for (let d = ini; d <= fim; d = somaDias(d, 1)) dias.push(d);
+  if (semana) dias = dias.filter(d => faixasDia(d).length || S.agLista.some(a => a.data === d) || d === hoje());
+
+  // limites da grade: funcionamento da clínica, ampliado se houver consulta fora dele
+  let gIni = abre(), gFim = fecha();
+  S.agLista.forEach(a => { gIni = Math.min(gIni, aMin(hm(a.hora_ini))); gFim = Math.max(gFim, aMin(hm(a.hora_fim))); });
+  gIni = Math.floor(gIni / 60) * 60; gFim = Math.ceil(gFim / 60) * 60;
+  const alt = (gFim - gIni) * PPM;
+
+  const consultas = S.agLista.filter(a => a.tipo === 'consulta' && a.situacao !== 'desmarcado');
+  const resumoTxt = `${consultas.length} ${consultas.length === 1 ? 'consulta' : 'consultas'}` + (consultas.length ? ` · ${consultas.filter(a => a.situacao === 'confirmado').length} confirmadas · ${consultas.filter(a => a.situacao === 'atendido').length} atendidas` : '');
+
+  const horas = []; for (let m = gIni; m < gFim; m += 60) horas.push(m);
+  const coluna = d => {
+    const livres = faixasDia(d);
+    // sombra das horas em que a profissional não atende
+    let sombras = '', cur = gIni;
+    livres.forEach(([a, f]) => { if (a > cur) sombras += `<div class="ag-off" style="top:${(cur - gIni) * PPM}px;height:${(a - cur) * PPM}px"></div>`; cur = Math.max(cur, f); });
+    if (cur < gFim) sombras += `<div class="ag-off" style="top:${(cur - gIni) * PPM}px;height:${(gFim - cur) * PPM}px">${!livres.length && cur === gIni ? '<span>Não atende</span>' : ''}</div>`;
+    // consultas do dia lado a lado quando se sobrepõem
+    const itens = S.agLista.filter(a => a.data === d).map(a => ({ a, i: aMin(hm(a.hora_ini)), f: aMin(hm(a.hora_fim)) })).sort((x, y) => x.i - y.i || y.f - x.f);
+    const grupos = []; let g = null;
+    itens.forEach(x => { if (!g || x.i >= g.fim) { g = { itens: [], fim: x.f }; grupos.push(g); } g.itens.push(x); g.fim = Math.max(g.fim, x.f); });
+    grupos.forEach(gr => { const lanes = []; gr.itens.forEach(x => { let l = lanes.findIndex(e => e <= x.i); if (l < 0) { l = lanes.length; lanes.push(0); } lanes[l] = x.f; x.l = l; }); gr.itens.forEach(x => x.n = lanes.length); });
+    const blocos = itens.map(({ a, i, f, l, n }) => {
+      const h = (f - i) * PPM, linhas = Math.floor((h - 6) / 15), cls = a.tipo === 'bloqueio' ? 'bloq' : a.situacao;
+      const nome = a.tipo === 'bloqueio' ? (a.obs || 'Horário bloqueado') : (a.pacientes?.nome || 'Paciente');
+      return `<button class="ag-ev ${cls}" data-ag="${a.id}" style="top:${(i - gIni) * PPM}px;height:${Math.max(h, 18)}px;left:calc(${l * 100 / n}% + 2px);width:calc(${100 / n}% - 4px)" title="${esc(hm(a.hora_ini) + ' ' + nome)}">
+        <b>${hm(a.hora_ini)}${n === 1 ? '–' + hm(a.hora_fim) : ''}</b><span class="n">${esc(nome)}</span>${linhas >= 3 && a.procedimento ? `<span class="p">${esc(a.procedimento)}</span>` : ''}${a.tipo === 'consulta' && a.situacao !== 'agendado' && linhas >= (a.procedimento ? 4 : 3) ? `<i>${SITU[a.situacao]}</i>` : ''}</button>`;
+    }).join('');
+    const agora = d === hoje() ? (() => { const n = new Date(), m = n.getHours() * 60 + n.getMinutes(); return m >= gIni && m <= gFim ? `<div class="ag-agora" style="top:${(m - gIni) * PPM}px"></div>` : ''; })() : '';
+    return `<div class="ag-col" data-dia="${d}" style="height:${alt}px">${horas.map(m => `<div class="ag-linha" style="top:${(m - gIni) * PPM}px"></div><div class="ag-linha meia" style="top:${(m + 30 - gIni) * PPM}px"></div>`).join('')}${sombras}${agora}${blocos}</div>`;
+  };
+
+  $('#agWrap').innerHTML = `<div class="listhead"><span>${resumoTxt}</span><span class="ag-leg"><i class="agendado"></i>Agendado <i class="confirmado"></i>Confirmado <i class="atendido"></i>Atendido <i class="faltou"></i>Faltou <i class="bloq"></i>Bloqueado</span></div>
+    <div class="ag-scroll"><div class="ag-grade" style="--ncol:${dias.length}">
+      <div class="ag-cab"><div></div>${dias.map(d => `<div class="${d === hoje() ? 'hoje' : ''}"${semana ? ` data-vd="${d}"` : ''}><small>${DIAS_C[diaSem(d)]}</small><b>${dataDe(d).getDate()}</b></div>`).join('')}</div>
+      <div class="ag-corpo"><div class="ag-horas" style="height:${alt}px">${horas.map(m => `<span style="top:${(m - gIni) * PPM}px">${deMin(m)}</span>`).join('')}</div>${dias.map(coluna).join('')}</div>
+    </div></div>
+    ${!dias.length ? '<div class="empty">A profissional não atende nesta semana.</div>' : ''}
+    ${desm.length ? `<div class="ag-desm"><span>Desmarcadas:</span> ${desm.map(a => `<button class="tag gray" data-dm="${a.id}">${semana ? dCurto(a.data) + ' ' : ''}${hm(a.hora_ini)} ${esc(a.pacientes?.nome || '')}</button>`).join(' ')}</div>` : ''}`;
+  document.querySelectorAll('[data-dm]').forEach(b => b.onclick = () => formConsulta(desm.find(a => a.id === b.dataset.dm)));
+
+  document.querySelectorAll('[data-vd]').forEach(el => el.onclick = () => { S.agDia = el.dataset.vd; S.agModo = 'dia'; render(); });
+  document.querySelectorAll('.ag-ev').forEach(el => el.onclick = e => { e.stopPropagation(); const a = S.agLista.find(x => x.id === el.dataset.ag); a.tipo === 'bloqueio' ? formBloqueio(a) : formConsulta(a); });
+  if (pode.lancar()) document.querySelectorAll('.ag-col').forEach(col => col.onclick = e => {
+    if (e.target.closest('.ag-ev')) return;
+    const y = e.clientY - col.getBoundingClientRect().top, m = gIni + Math.floor(y / PPM / 15) * 15;
+    formConsulta(null, { data: col.dataset.dia, hora_ini: deMin(m) });
+  });
+  // rola até o horário de início do expediente (ou até agora, se for hoje)
+  const sc = $('.ag-scroll'); if (sc && dias.length) { const prim = Math.min(...dias.map(d => faixasDia(d)[0]?.[0] ?? 1440), ...S.agLista.filter(x => dias.includes(x.data)).map(x => aMin(hm(x.hora_ini)))); sc.scrollTop = Math.max(0, ((prim < 1440 ? prim : 480) - 30 - gIni) * PPM); }
+}
+
+/* ----- consulta ----- */
+function telWhats(p) {
+  const t = String(p?.telefone || p?.telefone2 || '').replace(/\D/g, '');
+  if (t.length < 10 || /^(\d)\1+$/.test(t.slice(2))) return null;
+  return t.length <= 11 ? '55' + t : t;
+}
+function msgWhats(a) {
+  const nome = a.pacientes?.nome || '';
+  const quando = `${dataLonga(a.data).toLowerCase()}, às ${hm(a.hora_ini).replace(':', 'h')}`;
+  return `Olá! Aqui é do consultório da ${S.cfg.consultorio?.replace(/^Consultório\s*/i, '') || 'Dra. Ana Clara Modesto'}. Passando para lembrar da consulta de ${nome} na ${quando}${a.procedimento ? ` (${a.procedimento})` : ''}. Podemos confirmar? 😊`;
+}
+
+async function formConsulta(a, pre) {
+  const novo = !a, ed = pode.lancar(), dis = ed ? '' : 'disabled';
+  a = a || Object.assign({ data: hoje(), hora_ini: '08:00', situacao: 'agendado', tipo: 'consulta' }, pre || {});
+  const ini = hm(a.hora_ini), fim = hm(a.hora_fim) || deMin(aMin(ini) + duracaoPadrao());
+  const procs = S.procs.filter(p => p.ativo);
+  let entrada = null;
+  if (a.entrada) { const { data } = await db.from('entradas').select('valor,forma,data').eq('id', a.entrada).maybeSingle(); entrada = data; }
+  const wa = !novo ? telWhats(a.pacientes) : null;
+  const corpo = `
+    <label class="f">Paciente<input id="cPac" list="dlPacA" autocomplete="off" value="${esc(a.pacientes?.nome || '')}" ${dis}><span class="h" id="hPac"></span></label>
+    <datalist id="dlPacA">${S.pacs.filter(p => p.ativo).map(p => `<option value="${esc(p.nome)}">`).join('')}</datalist>
+    <label class="f">Procedimento<input id="cProc" list="dlProcA" autocomplete="off" value="${esc(a.procedimento || '')}" ${dis}><span class="h" id="hProc"></span></label>
+    <datalist id="dlProcA">${procs.map(p => `<option value="${esc(p.nome)}">${p.duracao_min ? p.duracao_min + ' min' : ''}</option>`).join('')}</datalist>
+    <div class="grid g3"><label class="f">Data<input type="date" id="cData" value="${a.data}" ${dis}></label><label class="f">Início<input type="time" step="300" id="cIni" value="${ini}" ${dis}></label><label class="f">Fim<input type="time" step="300" id="cFim" value="${fim}" ${dis}></label></div>
+    <div class="note" id="cAviso"></div>
+    ${!novo ? `<div><div style="font-size:13px;font-weight:600;color:var(--muted);margin-bottom:6px">Situação</div><div class="seg sit" id="cSit">${Object.entries(SITU).map(([k, n]) => `<button type="button" data-s="${k}" class="s-${k} ${k === a.situacao ? 'on' : ''}" ${dis}>${n}</button>`).join('')}</div></div>` : ''}
+    <label class="f">Observação<input id="cObs" value="${esc(a.obs || '')}" ${dis}></label>
+    ${!novo ? `<div class="ag-acoes">
+      ${wa ? `<a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/${wa}?text=${encodeURIComponent(msgWhats(a))}">${I.whats}Lembrete no WhatsApp</a>` : `<span class="note">Sem telefone na ficha para lembrete por WhatsApp.</span>`}
+      ${a.situacao === 'atendido' ? (entrada ? `<span class="tag ok">Pagamento lançado: ${R(entrada.valor)}${entrada.forma ? ' · ' + esc(entrada.forma) : ''}</span>` : pode.lancar() ? `<button class="btn sm" id="cPag">${I.mais}Lançar pagamento</button>` : '') : ''}
+    </div>` : ''}
+    ${!novo ? `<div class="note">Marcado em ${new Date(a.criado_em).toLocaleString('pt-BR')}</div>` : ''}
+    ${!ed ? '<div class="note warn">Seu nível de acesso só permite ver a agenda.</div>' : ''}`;
+  abrirModal(novo ? 'Nova consulta' : 'Consulta', corpo, ed ? [{ t: novo ? 'Marcar consulta' : 'Salvar', c: 'pri', f: () => salvarConsulta(a, novo) }] : [],
+    !novo && pode.editar() ? [{ t: 'Excluir', c: 'danger', f: async () => { if (!await confirmar('Excluir esta consulta da agenda? Para manter o registro de que o paciente desmarcou, use a situação "Desmarcado".')) return; const { error } = await db.from('agendamentos').delete().eq('id', a.id); if (error) return erro(error); toast('Consulta excluída.'); render(); } }] : []);
+  let sit = a.situacao, fimMexido = !novo;
+  document.querySelectorAll('#cSit button').forEach(b => b.onclick = () => { sit = b.dataset.s; document.querySelectorAll('#cSit button').forEach(x => x.classList.toggle('on', x === b)); });
+  formConsulta.sit = () => sit;
+  const avisos = () => {
+    const d = $('#cData').value, i = aMin($('#cIni').value), f = aMin($('#cFim').value), msgs = [];
+    const nm = $('#cPac').value.trim();
+    $('#hPac').textContent = nm && !acharPaciente(nm) ? 'Paciente novo: será cadastrado ao salvar.' : '';
+    if (d && i != null && f != null) {
+      if (f <= i) msgs.push('O fim precisa ser depois do início.');
+      else if (!faixasDia(d).length) msgs.push(`A profissional não atende ${DIAS[diaSem(d)].toLowerCase()}.`);
+      else if (!dentroDoHorario(d, i, f)) msgs.push('Fora do horário de atendimento (ou no almoço).');
+    }
+    $('#cAviso').textContent = msgs.join(' '); $('#cAviso').className = 'note' + (msgs.length ? ' warn' : '');
+  };
+  $('#cProc').onchange = () => {
+    const p = S.procs.find(x => norm(x.nome) === norm($('#cProc').value));
+    $('#hProc').textContent = p?.duracao_min ? `Duração: ${p.duracao_min} min` : '';
+    if (p?.duracao_min && $('#cIni').value) { $('#cFim').value = deMin(aMin($('#cIni').value) + p.duracao_min); avisos(); }
+  };
+  $('#cIni').onchange = () => { const p = S.procs.find(x => norm(x.nome) === norm($('#cProc').value)); const dur = !fimMexido ? (p?.duracao_min || duracaoPadrao()) : Math.max(5, aMin(fim) - aMin(ini)); if ($('#cIni').value) $('#cFim').value = deMin(Math.min(1439, aMin($('#cIni').value) + dur)); avisos(); };
+  $('#cFim').onchange = () => { fimMexido = true; avisos(); };
+  $('#cData').onchange = avisos; $('#cPac').oninput = avisos; avisos();
+  $('#cPag') && ($('#cPag').onclick = () => lancarPagamento(a));
+}
+
+async function salvarConsulta(a, novo) {
+  const nome = $('#cPac').value.trim(), data = $('#cData').value, hi = $('#cIni').value, hf = $('#cFim').value;
+  if (!nome) return toast('Informe o paciente.', true);
+  if (!data || !hi || !hf) return toast('Informe a data e os horários.', true);
+  if (aMin(hf) <= aMin(hi)) return toast('O fim precisa ser depois do início.', true);
+  const sit = novo ? 'agendado' : formConsulta.sit();
+  // conflitos com outras consultas ou bloqueios
+  const { data: mesmoDia, error: e1 } = await db.from('agendamentos').select('id,tipo,hora_ini,hora_fim,obs,situacao,pacientes(nome)').eq('data', data); if (e1) throw e1;
+  const choques = (mesmoDia || []).filter(x => x.id !== a.id && x.situacao !== 'desmarcado' && aMin(hm(x.hora_ini)) < aMin(hf) && aMin(hm(x.hora_fim)) > aMin(hi));
+  const avisos = [];
+  if (choques.length) avisos.push('Já existe neste horário: ' + choques.map(x => `${hm(x.hora_ini)}–${hm(x.hora_fim)} ${x.tipo === 'bloqueio' ? 'bloqueio' + (x.obs ? ' (' + x.obs + ')' : '') : x.pacientes?.nome || ''}`).map(esc).join('; ') + '.');
+  if (sit !== 'desmarcado' && !dentroDoHorario(data, aMin(hi), aMin(hf))) avisos.push('O horário fica fora do atendimento da profissional (ou no almoço).');
+  if (avisos.length && !await confirmar(avisos.join('<br><br>') + '<br><br>Marcar assim mesmo (encaixe)?', 'Marcar assim mesmo')) { const vals = { data, hora_ini: hi, hora_fim: hf, procedimento: $('#cProc')?.value, obs: $('#cObs')?.value, situacao: sit, pacientes: { ...(a.pacientes || {}), nome } }; novo ? formConsulta(null, vals) : formConsulta({ ...a, ...vals }); return; }
+  let p = acharPaciente(nome);
+  if (!p) { const { data: np, error } = await db.from('pacientes').insert({ nome }).select('id,nome,ativo').single(); if (error) throw error; p = np; S.pacs.push(p); S.pacs.sort((x, y) => x.nome.localeCompare(y.nome)); }
+  const row = { data, hora_ini: hi, hora_fim: hf, tipo: 'consulta', paciente: p.id, procedimento: ($('#cProc')?.value || '').trim() || null, situacao: sit, obs: ($('#cObs')?.value || '').trim() || null };
+  const q = novo ? db.from('agendamentos').insert(row).select('*, pacientes(nome,telefone,telefone2)').single() : db.from('agendamentos').update(row).eq('id', a.id).select('*, pacientes(nome,telefone,telefone2)').single();
+  const { data: salvo, error } = await q; if (error) throw error;
+  fecharModal(); toast(novo ? 'Consulta marcada.' : 'Consulta salva.');
+  S.agDia = data; if (S.view === 'agenda') render();
+  if (sit === 'atendido' && a.situacao !== 'atendido' && !salvo.entrada && pode.lancar()) lancarPagamento(salvo);
+}
+
+function lancarPagamento(a) {
+  const proc = S.procs.find(x => norm(x.nome) === norm(a.procedimento || ''));
+  formEntrada(null, { data: hoje(), tipo: 'Odontológico', pacientes: { nome: a.pacientes?.nome || '' }, descricao: a.procedimento || '', valor: proc?.valor_padrao || null, obs: `Consulta de ${dBR(a.data)} às ${hm(a.hora_ini)}`,
+    depois: async id => { const { error } = await db.from('agendamentos').update({ entrada: id }).eq('id', a.id); if (error) throw error; } });
+  toast('Consulta atendida. Lance o pagamento.');
+}
+
+/* ----- bloqueio (folga, feriado, curso, compromisso) ----- */
+function formBloqueio(a, pre) {
+  const novo = !a, ed = pode.lancar(), dis = ed ? '' : 'disabled';
+  a = a || Object.assign({ data: hoje(), tipo: 'bloqueio' }, pre || {});
+  const diaTodo = novo || (aMin(hm(a.hora_ini)) <= abre() && aMin(hm(a.hora_fim)) >= fecha());
+  const corpo = `
+    <label class="f">Motivo<input id="bMot" placeholder="Ex.: folga, feriado, curso, consulta médica" value="${esc(a.obs || '')}" ${dis}></label>
+    <div class="grid g2"><label class="f">${novo ? 'De' : 'Data'}<input type="date" id="bIni" value="${a.data}" ${dis}></label>${novo ? `<label class="f">Até<input type="date" id="bFim" value="${a.data}" ${dis}><span class="h">Para vários dias seguidos (férias, por exemplo).</span></label>` : ''}</div>
+    <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="bTodo" style="width:auto;min-height:0" ${diaTodo ? 'checked' : ''} ${dis}> O dia inteiro</label>
+    <div class="grid g2" id="bHoras"><label class="f">Das<input type="time" step="300" id="bHi" value="${hm(a.hora_ini) || '12:00'}" ${dis}></label><label class="f">Até<input type="time" step="300" id="bHf" value="${hm(a.hora_fim) || '13:00'}" ${dis}></label></div>`;
+  abrirModal(novo ? 'Bloquear horário' : 'Horário bloqueado', corpo, ed ? [{ t: novo ? 'Bloquear' : 'Salvar', c: 'pri', f: async () => {
+    const d1 = $('#bIni').value, d2 = novo ? $('#bFim').value || d1 : d1, todo = $('#bTodo').checked;
+    const hi = todo ? deMin(abre()) : $('#bHi').value, hf = todo ? deMin(Math.min(1439, fecha())) : $('#bHf').value;
+    if (!d1 || d2 < d1) return toast('Confira as datas.', true);
+    if (aMin(hf) <= aMin(hi)) return toast('O fim precisa ser depois do início.', true);
+    const base = { tipo: 'bloqueio', hora_ini: hi, hora_fim: hf, obs: $('#bMot').value.trim() || null, situacao: 'agendado', paciente: null };
+    if (novo) {
+      const linhas = []; for (let d = d1; d <= d2; d = somaDias(d, 1)) linhas.push({ ...base, data: d });
+      if (linhas.length > 62) return toast('Bloqueie no máximo 2 meses de uma vez.', true);
+      const { error } = await db.from('agendamentos').insert(linhas); if (error) throw error;
+      const { data: choc } = await db.from('agendamentos').select('id').eq('tipo', 'consulta').neq('situacao', 'desmarcado').gte('data', d1).lte('data', d2).lt('hora_ini', hf).gt('hora_fim', hi);
+      toast(choc?.length ? `Bloqueado. Atenção: ${choc.length} consulta(s) já marcada(s) nesse período.` : 'Horário bloqueado.', !!choc?.length);
+    } else { const { error } = await db.from('agendamentos').update({ ...base, data: d1 }).eq('id', a.id); if (error) throw error; toast('Salvo.'); }
+    fecharModal(); S.agDia = d1; render();
+  } }] : [], !novo && pode.lancar() ? [{ t: 'Desbloquear', c: 'danger', f: async () => { const { error } = pode.editar() ? await db.from('agendamentos').delete().eq('id', a.id) : await db.from('agendamentos').update({ situacao: 'desmarcado' }).eq('id', a.id); if (error) return erro(error); fecharModal(); toast('Horário liberado.'); render(); } }] : []);
+  const t = () => $('#bHoras').classList.toggle('hide', $('#bTodo').checked); $('#bTodo').onchange = t; t();
+}
+
+/* ----- Ajustes → Horários ----- */
+async function abaHorarios() {
+  await carregarHorarios();
+  const ed = pode.editar(), dis = ed ? '' : 'disabled';
+  const linha = h => `<div class="hr-l ${h.disponivel ? '' : 'off'}" data-dia="${h.dia}">
+      <div class="hr-dia">${DIAS[h.dia]}</div>
+      <label class="sw"><input type="checkbox" data-k="disponivel" ${h.disponivel ? 'checked' : ''} ${dis}><span></span><em>${h.disponivel ? 'Sim' : 'Não'}</em></label>
+      <label><small>Hora inicial</small><input type="time" step="300" data-k="inicio" value="${hm(h.inicio)}" ${dis}></label>
+      <label class="alm"><small>Início do almoço</small><input type="time" step="300" data-k="almoco_ini" value="${hm(h.almoco_ini)}" ${dis}></label>
+      <label class="alm"><small>Fim do almoço</small><input type="time" step="300" data-k="almoco_fim" value="${hm(h.almoco_fim)}" ${dis}></label>
+      <label><small>Hora final</small><input type="time" step="300" data-k="fim" value="${hm(h.fim)}" ${dis}></label>
+    </div>`;
+  const ord = [1, 2, 3, 4, 5, 6, 0].map(d => S.horarios.find(h => h.dia === d)).filter(Boolean);
+  $('#aba').innerHTML = `
+    <div class="hr-top">
+      <h3 style="margin:0;font-size:20px">Dias que a profissional atende</h3>
+      <div class="card hr-func"><div class="ic">${I.relogio}</div><div><small>Funcionamento da clínica</small>
+        <div class="hr-fx"><input type="time" step="300" id="fAbre" value="${hm(S.cfg.clinica_abre || '07:00')}" ${dis}> às <input type="time" step="300" id="fFecha" value="${hm(S.cfg.clinica_fecha || '21:00')}" ${dis}></div>
+        <span>Este intervalo limita os horários da profissional e da agenda.</span></div></div>
+    </div>
+    <div class="card hr-tab"><div class="hr-l hr-h"><div>Dia da semana</div><div>Disponível?</div><div>Hora inicial</div><div class="alm">Início do almoço</div><div class="alm">Fim do almoço</div><div>Hora final</div></div>${ord.map(linha).join('')}</div>
+    <div class="card pad grid" style="margin-top:12px;max-width:560px"><label class="f">Duração padrão de uma consulta (minutos)<input id="fDur" type="number" min="5" max="600" step="5" value="${duracaoPadrao()}" ${dis}><span class="h">Usada quando o procedimento não tem duração própria. A duração de cada procedimento fica em Ajustes → Procedimentos.</span></label></div>
+    ${ed ? '<div style="margin-top:12px"><button class="btn pri" id="hrSalvar">Salvar horários</button></div>' : '<div class="note" style="margin-top:12px">Só Administrador e Dentista podem mudar os horários.</div>'}`;
+  document.querySelectorAll('.hr-l [data-k=disponivel]').forEach(c => c.onchange = () => { const l = c.closest('.hr-l'); l.classList.toggle('off', !c.checked); l.querySelector('em').textContent = c.checked ? 'Sim' : 'Não'; });
+  $('#hrSalvar') && ($('#hrSalvar').onclick = async () => {
+    const fa = $('#fAbre').value, ff = $('#fFecha').value, dur = Math.round(+$('#fDur').value);
+    if (!fa || !ff || aMin(ff) <= aMin(fa)) return toast('Confira o funcionamento da clínica.', true);
+    if (!(dur >= 5 && dur <= 600)) return toast('A duração padrão deve ficar entre 5 e 600 minutos.', true);
+    const linhas = [];
+    for (const l of document.querySelectorAll('.hr-l[data-dia]')) {
+      const v = k => l.querySelector(`[data-k=${k}]`), nome = DIAS[+l.dataset.dia];
+      const r = { dia: +l.dataset.dia, disponivel: v('disponivel').checked, inicio: v('inicio').value || null, almoco_ini: v('almoco_ini').value || null, almoco_fim: v('almoco_fim').value || null, fim: v('fim').value || null };
+      if (r.disponivel) {
+        if (!r.inicio || !r.fim || aMin(r.fim) <= aMin(r.inicio)) return toast(`${nome}: confira a hora inicial e a final.`, true);
+        if (aMin(r.inicio) < aMin(fa) || aMin(r.fim) > aMin(ff)) return toast(`${nome}: o horário precisa ficar dentro do funcionamento da clínica (${fa} às ${ff}).`, true);
+        if (!!r.almoco_ini !== !!r.almoco_fim) return toast(`${nome}: preencha o início e o fim do almoço, ou deixe os dois em branco.`, true);
+        if (r.almoco_ini && (aMin(r.almoco_fim) <= aMin(r.almoco_ini) || aMin(r.almoco_ini) <= aMin(r.inicio) || aMin(r.almoco_fim) >= aMin(r.fim))) return toast(`${nome}: o almoço precisa ficar dentro do horário do dia.`, true);
+      } else if (!!r.almoco_ini !== !!r.almoco_fim) { r.almoco_ini = r.almoco_fim = null; }
+      if (r.disponivel === false && r.inicio && r.fim && aMin(r.fim) <= aMin(r.inicio)) r.fim = null;
+      linhas.push(r);
+    }
+    for (const [chave, valor] of [['clinica_abre', fa], ['clinica_fecha', ff], ['agenda_duracao', dur]]) { const { error } = await db.from('config').update({ valor }).eq('chave', chave); if (error) return erro(error); }
+    for (const r of linhas) { const { error } = await db.from('agenda_horarios').update(r).eq('dia', r.dia); if (error) return erro(error); }
+    await carregarBase(); toast('Horários salvos.'); abaHorarios();
+  });
 }
