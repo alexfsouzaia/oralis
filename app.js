@@ -54,8 +54,10 @@ async function iniciar() {
   db = window.supabase.createClient(C.url, C.anonKey, { auth: { persistSession: true, autoRefreshToken: true } });
   $('#btnSair').onclick = sair;
   $('#btnSenha').onclick = trocarSenha;
+  const t0 = Date.now();
   const { data } = await db.auth.getSession();
   if (data.session) await entrou(data.session.user); else telaLogin('entrar');
+  setTimeout(() => { const sp = $('#splash'); if (sp) { sp.classList.add('sai'); setTimeout(() => sp.remove(), 500); } }, Math.max(0, 1300 - (Date.now() - t0)));
   db.auth.onAuthStateChange((ev, s) => { if (ev === 'SIGNED_OUT') telaLogin('entrar'); });
 }
 
@@ -164,7 +166,7 @@ function render() {
   f && f().catch(erro);
 }
 function cabecalho(titulo, extra = '') {
-  return `<div class="mobile-head"><img src="icon.svg" alt=""><b>Oralis</b><span class="sp"></span><button class="btn sm ghost" onclick="trocarSenha()">Senha</button><button class="btn sm ghost" onclick="sair()">Sair</button></div>
+  return `<div class="mobile-head"><img src="marca.png" alt=""><b>Oralis</b><span class="sp"></span><button class="btn sm ghost" onclick="trocarSenha()">Senha</button><button class="btn sm ghost" onclick="sair()">Sair</button></div>
   <div class="top"><h1>${titulo}</h1>${extra}</div>`;
 }
 const seletorMes = () => `<div class="mes"><button data-mm="-1" aria-label="Mês anterior">‹</button><b>${mesNome(S.mes)}</b><button data-mm="1" aria-label="Próximo mês">›</button></div>`;
