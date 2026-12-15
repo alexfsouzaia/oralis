@@ -49,6 +49,15 @@ const I = {
 
 /* ---------- início ---------- */
 document.addEventListener('DOMContentLoaded', iniciar);
+/* ---------- modo claro / escuro (mesma lógica do Bov Control: botão sol/lua, escolha guardada no aparelho) ---------- */
+function corBarra() { const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = document.documentElement.dataset.theme === 'light' ? '#c4467a' : '#1d1622'; }
+function alternarTema() {
+  const r = document.documentElement, n = r.dataset.theme === 'light' ? 'dark' : 'light';
+  r.dataset.theme = n; try { localStorage.setItem('oralis-tema', n); } catch (e) {}
+  corBarra(); toast(n === 'light' ? 'Modo claro ativado' : 'Modo escuro ativado');
+}
+corBarra();
+
 async function iniciar() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   db = window.supabase.createClient(C.url, C.anonKey, { auth: { persistSession: true, autoRefreshToken: true } });
@@ -166,7 +175,7 @@ function render() {
   f && f().catch(erro);
 }
 function cabecalho(titulo, extra = '') {
-  return `<div class="mobile-head"><img src="marca.png" alt=""><b>Oralis</b><span class="sp"></span><button class="btn sm ghost" onclick="trocarSenha()">Senha</button><button class="btn sm ghost" onclick="sair()">Sair</button></div>
+  return `<div class="mobile-head"><img src="marca.png" alt=""><b>Oralis</b><span class="sp"></span><button type="button" class="tema" aria-label="Alternar modo claro e escuro" title="Modo claro / escuro" onclick="alternarTema()"><svg class="sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg><svg class="lua" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button><button class="btn sm ghost" onclick="trocarSenha()">Senha</button><button class="btn sm ghost" onclick="sair()">Sair</button></div>
   <div class="top"><h1>${titulo}</h1>${extra}</div>`;
 }
 const seletorMes = () => `<div class="mes"><button data-mm="-1" aria-label="Mês anterior">‹</button><b>${mesNome(S.mes)}</b><button data-mm="1" aria-label="Próximo mês">›</button></div>`;
