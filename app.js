@@ -403,7 +403,7 @@ async function telaPacientes() {
   while (true) { const { data, error } = await db.from('pacientes_resumo').select('*').order('nome').range(from, from + 999); if (error) throw error; all = all.concat(data); if (data.length < 1000) break; from += 1000; }
   const desenhar = () => {
     const b = norm(S.busca);
-    const rows = all.filter(p => (!b || norm(p.nome + ' ' + (p.cpf || '') + ' ' + (p.telefone || '') + ' ' + (p.responsavel || '')).includes(b)) && (p.ativo || b));
+    const rows = all.filter(p => (!b || norm(p.nome + ' ' + (p.cpf || '') + ' ' + (p.telefone || '') + ' ' + (p.responsavel || '') + ' ' + (p.telefone2 || '') + ' ' + (p.mae || '') + ' ' + (p.pai || '')).includes(b)) && (p.ativo || b));
     const lim = rows.slice(0, 300);
     $('#lista').innerHTML = `<div class="listhead"><span>${rows.length} pacientes${rows.length > 300 ? ' (mostrando 300; use a busca)' : ''}</span><span>Total recebido <b>${R(rows.reduce((s, p) => s + N(p.total), 0))}</b></span></div>` +
       (lim.length ? '<div class="list">' + lim.map(p => `<div class="it" data-id="${p.id}"><div class="d">${p.ultima ? dBR(p.ultima) : '—'}</div><div style="min-width:0"><div class="t">${esc(p.nome)} ${p.ativo ? '' : '<span class="tag gray">inativo</span>'}</div><div class="sub">${p.atendimentos} ${p.atendimentos === 1 ? 'lançamento' : 'lançamentos'}${p.telefone ? ' · ' + esc(p.telefone) : ''}</div></div><div class="val">${R(p.total)}</div></div>`).join('') + '</div>' : '<div class="empty">Nenhum paciente encontrado.</div>');
@@ -423,12 +423,17 @@ async function fichaPaciente(p) {
     <label class="f">Nome<input id="pNome" value="${esc(p.nome || '')}" ${dis}></label>
     <div class="grid g2"><label class="f">Telefone<input id="pTel" inputmode="tel" value="${esc(p.telefone || '')}" ${dis}></label><label class="f">CPF<input id="pCpf" inputmode="numeric" value="${esc(p.cpf || '')}" ${dis}></label></div>
     <div class="grid g2"><label class="f">Nascimento<input id="pNasc" type="date" value="${p.nascimento || ''}" ${dis}></label><label class="f">Responsável<input id="pResp" value="${esc(p.responsavel || '')}" ${dis}></label></div>
+    <div class="grid g2"><label class="f">Outro telefone<input id="pTel2" inputmode="tel" value="${esc(p.telefone2 || '')}" ${dis}></label><label class="f">CEP<input id="pCep" inputmode="numeric" value="${esc(p.cep || '')}" ${dis}></label></div>
+    <div class="grid g2"><label class="f">Rua<input id="pRua" value="${esc(p.rua || '')}" ${dis}></label><label class="f">Número<input id="pNum" value="${esc(p.numero || '')}" ${dis}></label></div>
+    <div class="grid g2"><label class="f">Bairro<input id="pBairro" value="${esc(p.bairro || '')}" ${dis}></label><label class="f">Cidade<input id="pCidade" value="${esc(p.cidade || '')}" ${dis}></label></div>
+    <div class="grid g2"><label class="f">Nome do pai<input id="pPai" value="${esc(p.pai || '')}" ${dis}></label><label class="f">Nome da mãe<input id="pMae" value="${esc(p.mae || '')}" ${dis}></label></div>
     <label class="f">Observação<input id="pObs" value="${esc(p.obs || '')}" ${dis}></label>
     ${!novo && pode.editar() ? `<label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="pAtivo" style="width:auto;min-height:0" ${p.ativo ? 'checked' : ''}> Ativo (aparece na lista ao lançar)</label>` : ''}
     ${!novo ? `<div><h3 style="font-size:16px;margin:6px 0">Lançamentos · ${R(hist.reduce((s, h) => s + N(h.valor), 0))}</h3>${hist.length ? `<div class="scroll" style="max-height:240px"><table class="t"><tbody>${hist.map(h => `<tr><td>${dBR(h.data)}</td><td style="text-align:left;white-space:normal">${esc(h.descricao || '')}</td><td>${R(h.valor)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="note">Nenhum lançamento.</div>'}</div>` : ''}
     ${pode.lancar() ? `<button class="btn" id="pLanc">${I.mais}Lançar entrada para este paciente</button>` : ''}`,
     ed ? [{ t: 'Salvar', c: 'pri', f: async () => {
       const row = { nome: $('#pNome').value.trim(), telefone: $('#pTel').value.trim() || null, cpf: $('#pCpf').value.trim() || null, nascimento: $('#pNasc').value || null, responsavel: $('#pResp').value.trim() || null, obs: $('#pObs').value.trim() || null };
+      for (const [k, id] of [['telefone2', 'pTel2'], ['cep', 'pCep'], ['rua', 'pRua'], ['numero', 'pNum'], ['bairro', 'pBairro'], ['cidade', 'pCidade'], ['pai', 'pPai'], ['mae', 'pMae']]) row[k] = $('#' + id).value.trim() || null;
       if (!row.nome) return toast('Informe o nome.', true);
       if ($('#pAtivo')) row.ativo = $('#pAtivo').checked;
       const { error } = novo ? await db.from('pacientes').insert(row) : await db.from('pacientes').update(row).eq('id', p.id);
