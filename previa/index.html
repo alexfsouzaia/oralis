@@ -496,6 +496,19 @@ table.t tbody tr{cursor:pointer}table.t tbody tr:hover td{background:var(--pri-s
 .form-card{padding:20px;max-width:640px;display:grid;gap:14px}
 @media (max-width:700px){.kc .v{font-size:18px}.dash.kp{gap:10px}}
 
+/* nome da Dra. com letra parecida com a da logo (fonte Just Another Hand, guardada no app) */
+@font-face{font-family:'Dra';src:url('fonte-dra.woff2') format('woff2');font-display:swap}
+:root{--dra-d:#7a5e8b;--dra-a:#e2659a;--dra-m:#ee9466}
+:root[data-theme=dark]{--dra-d:#b9a0c9;--dra-a:#f08ab3;--dra-m:#f5ad88}
+.dra{font-family:'Dra',cursive;font-weight:400;line-height:.9;letter-spacing:.01em}
+.dra .d{color:var(--dra-d)}.dra .a{color:var(--dra-a)}.dra .m{color:var(--dra-m)}
+.dra.pilha{display:flex;flex-direction:column;align-items:center;text-align:center}
+.dra.pilha .d{font-size:.42em;margin-left:-1.6em;margin-bottom:-.08em}
+.dra.pilha .m{font-size:.8em;margin-top:-.06em}
+.brand{flex-wrap:wrap;row-gap:2px}
+.dra.linha{display:block;flex-basis:100%;font-size:23px;white-space:nowrap;padding-left:46px}
+#splash .dra{font-size:64px;animation:pop .8s ease both}
+#auth .logo .dra{font-size:52px;margin-top:4px}
 /* faixa da Homologação (só existe na pasta previa/) */
 #faixaHomolog{position:fixed;right:0;bottom:0;z-index:90;background:#ea7a12;color:#fff;font:600 10px/1 Inter,system-ui,sans-serif;letter-spacing:.04em;padding:5px 9px;border-radius:8px 0 0 0;opacity:.9;pointer-events:none;white-space:nowrap}
 @media (max-width:820px){#faixaHomolog{bottom:calc(62px + env(safe-area-inset-bottom));border-radius:8px 0 0 8px}}
@@ -503,17 +516,17 @@ table.t tbody tr{cursor:pointer}table.t tbody tr:hover td{background:var(--pri-s
 </head>
 <body>
 <div id="faixaHomolog" aria-hidden="true">Ambiente de Homologação</div>
-<div id="splash"><img src="icone.png" alt="Oralis"><div class="sp-nome">Oralis</div></div>
+<div id="splash"><img src="icone.png" alt="Oralis"><div class="dra pilha" aria-label="Dra. Ana Clara Modesto"><span class="d">Dra.</span><span class="a">Ana Clara</span><span class="m">Modesto</span></div></div>
 <div id="auth" class="hide">
   <div class="card"><button type="button" class="tema" aria-label="Alternar modo claro e escuro" title="Modo claro / escuro" onclick="alternarTema()"><svg class="sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg><svg class="lua" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
-    <div class="logo"><img src="icone.png" alt="Oralis"><h1>Oralis</h1><div class="app">Agenda e financeiro do consultório</div><p id="authSub">Consultório Dra. Ana Clara Modesto</p></div>
+    <div class="logo"><img src="icone.png" alt="Oralis"><h1>Oralis</h1><div class="app">Agenda e financeiro do consultório</div><div class="dra pilha" aria-label="Dra. Ana Clara Modesto"><span class="d">Dra.</span><span class="a">Ana Clara</span><span class="m">Modesto</span></div></div>
     <div id="authBox"></div>
     <div class="foot credito">Created by A.F. de Souza · <span id="versaoLogin"></span></div>
   </div>
 </div>
 <div id="app" class="hide">
   <aside id="side">
-    <div class="brand"><img src="marca.png" alt=""><div><b>Oralis</b><small id="sideClinic">Consultório</small></div><button type="button" class="tema" aria-label="Alternar modo claro e escuro" title="Modo claro / escuro" onclick="alternarTema()"><svg class="sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg><svg class="lua" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button></div>
+    <div class="brand"><img src="marca.png" alt=""><div><b>Oralis</b></div><button type="button" class="tema" aria-label="Alternar modo claro e escuro" title="Modo claro / escuro" onclick="alternarTema()"><svg class="sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg><svg class="lua" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button><span class="dra linha" aria-label="Dra. Ana Clara Modesto"><span class="d">Dra.</span> <span class="a">Ana Clara</span> <span class="m">Modesto</span></span></div>
     <div id="navSide"></div>
     <div class="side-foot"><button type="button" class="eu" id="euCard" aria-haspopup="menu"><span class="av" id="euAv"></span><span class="eu-t"><b id="meName"></b><small id="meLevel"></small></span><svg viewBox="0 0 24 24" class="eu-seta" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m7 15 5-5 5 5"/></svg></button><div class="credito">Created by A.F. de Souza · <span id="versaoApp"></span></div></div>
   </aside>

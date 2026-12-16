@@ -152,7 +152,6 @@ async function carregarBase() {
   S.procs = procs.data || []; S.cats = cats.data || []; S.formas = formas.data || [];
   carregarHorarios().catch(() => {});
   const nome = S.cfg.consultorio || 'Consultório';
-  $('#sideClinic').textContent = nome; $('#authSub').textContent = nome;
 }
 async function carregarPacientes(silencioso) {
   let all = [], from = 0;
