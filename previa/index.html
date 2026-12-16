@@ -495,9 +495,14 @@ table.t tbody tr{cursor:pointer}table.t tbody tr:hover td{background:var(--pri-s
 .sec{margin:22px 0 10px;font-size:17px}
 .form-card{padding:20px;max-width:640px;display:grid;gap:14px}
 @media (max-width:700px){.kc .v{font-size:18px}.dash.kp{gap:10px}}
+
+/* faixa da Homologação (só existe na pasta previa/) */
+#faixaHomolog{position:fixed;right:-62px;bottom:58px;z-index:90;transform:rotate(-45deg);background:#ea7a12;color:#fff;font:700 11px/1 Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:7px 52px;box-shadow:0 4px 14px rgba(0,0,0,.35);pointer-events:none;white-space:nowrap}
+@media (max-width:820px){#faixaHomolog{bottom:118px}}
 </style>
 </head>
 <body>
+<div id="faixaHomolog" aria-hidden="true">Ambiente de Homologação</div>
 <div id="splash"><img src="icone.png" alt="Oralis"><div class="sp-nome">Oralis</div></div>
 <div id="auth" class="hide">
   <div class="card"><button type="button" class="tema" aria-label="Alternar modo claro e escuro" title="Modo claro / escuro" onclick="alternarTema()"><svg class="sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg><svg class="lua" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
