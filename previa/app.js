@@ -2,7 +2,7 @@
    Created by A.F. de Souza. */
 'use strict';
 const C = window.ORALIS_CONFIG;
-const VERSAO_APP = '16/12/2026 v2';
+const VERSAO_APP = '16/12/2026 v2.1';
 let db, eu = null, nivel = null;
 const S = { cfg: {}, procs: [], cats: [], formas: [], pacs: [], view: 'inicio', mes: mesAtual(), ano: new Date().getFullYear(), busca: '', aba: 'procedimentos' };
 

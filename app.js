@@ -2,7 +2,7 @@
    Created by A.F. de Souza. */
 'use strict';
 const C = window.ORALIS_CONFIG;
-const VERSAO_APP = '16/12/2026 v2';
+const VERSAO_APP = '16/12/2026 v2.1';
 let db, eu = null, nivel = null;
 const S = { cfg: {}, procs: [], cats: [], formas: [], pacs: [], view: 'inicio', mes: mesAtual(), ano: new Date().getFullYear(), busca: '', aba: 'procedimentos' };
 
@@ -152,7 +152,6 @@ async function carregarBase() {
   S.procs = procs.data || []; S.cats = cats.data || []; S.formas = formas.data || [];
   carregarHorarios().catch(() => {});
   const nome = S.cfg.consultorio || 'Consultório';
-  $('#sideClinic').textContent = nome; $('#authSub').textContent = nome;
 }
 async function carregarPacientes(silencioso) {
   let all = [], from = 0;
@@ -188,7 +187,7 @@ function render() {
 }
 function cabecalho(titulo, extra = '') {
   const nome = eu?.perfil?.nome || eu?.email || '';
-  return `<div class="mobile-head"><img src="marca.png" alt=""><b>Oralis</b><span class="sp"></span><button type="button" class="tema" aria-label="Alternar modo claro e escuro" title="Modo claro / escuro" onclick="alternarTema()"><svg class="sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg><svg class="lua" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button><button type="button" class="eu-btn" onclick="event.stopPropagation();menuEu(this)" aria-label="Minha conta">${avatar(nome, nivel, 'sm')}</button></div>
+  return `<div class="mobile-head"><img src="marca.png" alt=""><span class="mh-t"><b>Oralis</b><span class="dra mini" aria-label="Dra. Ana Clara Modesto"><span class="d">Dra.</span> <span class="a">Ana Clara</span> <span class="m">Modesto</span></span></span><span class="sp"></span><button type="button" class="tema" aria-label="Alternar modo claro e escuro" title="Modo claro / escuro" onclick="alternarTema()"><svg class="sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg><svg class="lua" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button><button type="button" class="eu-btn" onclick="event.stopPropagation();menuEu(this)" aria-label="Minha conta">${avatar(nome, nivel, 'sm')}</button></div>
   <div class="top"><h1>${titulo}</h1>${extra}</div>`;
 }
 const seletorMes = () => `<div class="mes"><button data-mm="-1" aria-label="Mês anterior">‹</button><b>${mesNome(S.mes)}</b><button data-mm="1" aria-label="Próximo mês">›</button></div>`;
