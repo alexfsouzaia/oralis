@@ -507,7 +507,10 @@ table.t tbody tr{cursor:pointer}table.t tbody tr:hover td{background:var(--pri-s
 .dra.pilha .m{font-size:.8em;margin-top:-.06em}
 .brand{flex-wrap:wrap;row-gap:2px}
 .dra.linha{display:block;flex-basis:100%;font-size:23px;white-space:nowrap;padding-left:46px}
-#splash .dra{font-size:64px;animation:pop .8s ease both}
+#splash .dra{font-size:58px;animation:pop .8s ease both}
+#splash{gap:10px}
+.mobile-head .mh-t{display:flex;flex-direction:column;line-height:1.05;min-width:0}
+.mobile-head .dra.mini{font-size:17px;white-space:nowrap}
 #auth .logo .dra{font-size:36px;margin-top:4px}
 /* faixa da Homologação (só existe na pasta previa/) */
 #faixaHomolog{position:fixed;right:0;bottom:0;z-index:90;background:#ea7a12;color:#fff;font:600 10px/1 Inter,system-ui,sans-serif;letter-spacing:.04em;padding:5px 9px;border-radius:8px 0 0 0;opacity:.9;pointer-events:none;white-space:nowrap}
@@ -516,7 +519,7 @@ table.t tbody tr{cursor:pointer}table.t tbody tr:hover td{background:var(--pri-s
 </head>
 <body>
 <div id="faixaHomolog" aria-hidden="true">Ambiente de Homologação</div>
-<div id="splash"><img src="icone.png" alt="Oralis"><div class="dra pilha" aria-label="Dra. Ana Clara Modesto"><span class="d">Dra.</span><span class="a">Ana Clara</span><span class="m">Modesto</span></div></div>
+<div id="splash"><img src="icone.png" alt="Oralis"><div class="sp-nome">Oralis</div><div class="dra pilha" aria-label="Dra. Ana Clara Modesto"><span class="d">Dra.</span><span class="a">Ana Clara</span><span class="m">Modesto</span></div></div>
 <div id="auth" class="hide">
   <div class="card"><button type="button" class="tema" aria-label="Alternar modo claro e escuro" title="Modo claro / escuro" onclick="alternarTema()"><svg class="sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg><svg class="lua" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
     <div class="logo"><img src="icone.png" alt="Oralis"><h1>Oralis</h1><div class="app">Agenda e financeiro do consultório</div><div class="dra pilha" aria-label="Dra. Ana Clara Modesto"><span class="d">Dra.</span><span class="a">Ana Clara</span><span class="m">Modesto</span></div></div>
