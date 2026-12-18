@@ -57,6 +57,9 @@ const ATEND = { particular: 'Particular', convenio: 'Convênio', cortesia: 'Cort
 const convNome = id => (S.convs || []).find(c => c.id === id)?.nome || 'Convênio';
 const atendTxt = (at, conv) => !at ? '' : at === 'convenio' ? convNome(conv) : ATEND[at];
 const semFinanceiro = at => at === 'cortesia' || at === 'social';
+const descMax = () => N(S.cfg.desconto_max ?? 20);
+const aplicaDesc = (v, d) => Math.round(N(v) * (1 - N(d) / 100) * 100) / 100;
+const listaProcs = a => a?.procedimentos?.length ? a.procedimentos : a?.procedimento ? [a.procedimento] : [];
 // valor do procedimento no atendimento escolhido: Particular = valor padrão; convênio = preço da tabela
 function precoProc(nomeProc, at, conv) {
   const p = S.procs.find(x => norm(x.nome) === norm(nomeProc || '')); if (!p) return null;
@@ -531,8 +534,9 @@ async function telaLancamentos(tab) {
     let k;
     if (ent) {
       const pacs = new Set(rows.filter(r => r.paciente).map(r => r.paciente)).size;
+      const descTot = rows.reduce((t, r) => t + (r.desconto_pct > 0 ? N(r.valor_tabela) - N(r.valor) : 0), 0), nDesc = rows.filter(r => r.desconto_pct > 0).length;
       k = [kpi({ titulo: filtrado ? 'Total filtrado' : 'Total recebido', valor: R(tot), icone: I.entradas, cor, det: (!filtrado && ant ? vsAnt(tot, ant.ent, 0, mesCurto(somaMes(S.mes, -1))) : '') + mesNome(S.mes) }),
-        kpi({ titulo: 'Lançamentos', valor: n, icone: I.lista, cor: 'var(--k1)', det: `em ${new Set(rows.map(r => r.data)).size} dias com movimento` }),
+        kpi({ titulo: 'Lançamentos', valor: n, icone: I.lista, cor: 'var(--k1)', det: nDesc ? `<span style="color:var(--warn)">descontos: ${R(descTot)} em ${nDesc} ${nDesc === 1 ? 'lançamento' : 'lançamentos'}</span>` : `em ${new Set(rows.map(r => r.data)).size} dias com movimento` }),
         kpi({ titulo: 'Ticket médio', valor: n ? R(tot / n) : '—', icone: I.ticket, cor: 'var(--k2)', det: 'valor médio por lançamento' }),
         kpi({ titulo: 'Pacientes atendidos', valor: pacs, icone: I.pacientes, cor: 'var(--k5)', det: pacs ? `${R(tot / pacs)} por paciente` : '' })];
     } else {
@@ -552,15 +556,15 @@ async function telaLancamentos(tab) {
     let lista;
     if (!rows.length) lista = `<div class="card"><div class="empty">Nenhum${ent ? 'a entrada' : 'a saída'} em ${mesNome(S.mes)}${filtrado ? ' com esses filtros' : ''}.</div></div>`;
     else if ((S.vis[tab] || 'cards') === 'tabela') {
-      lista = `<div class="card tbl-wrap"><table class="t"><thead><tr>${ent ? '<th class="l">Data</th><th class="l">Tipo</th><th class="l">Atendimento</th><th class="l">Paciente / pessoa</th><th class="l">Procedimento / descrição</th><th class="l">Forma</th><th>Valor</th><th class="l">Observação</th>' : '<th class="l">Data</th><th class="l">Conta em</th><th class="l">Categoria</th><th class="l">Credor</th><th class="l">Descrição</th><th class="l">Forma</th><th class="l">Parcelas</th><th>Valor</th>'}</tr></thead><tbody>
-        ${rows.map(r => ent ? `<tr data-id="${r.id}"><td class="l">${dBR(r.data)}</td><td class="l">${esc(r.tipo)}</td><td class="l">${esc(r.tipo === 'Odontológico' ? atendTxt(r.atendimento, r.convenio) : '')}</td><td class="l">${esc(r.pacientes?.nome || r.pessoa || '')}</td><td class="l wrap">${esc(r.descricao || '')}</td><td class="l">${esc(r.forma || '')}</td><td>${R(r.valor)}</td><td class="l wrap">${esc(r.obs || '')}</td></tr>`
+      lista = `<div class="card tbl-wrap"><table class="t"><thead><tr>${ent ? '<th class="l">Data</th><th class="l">Tipo</th><th class="l">Atendimento</th><th class="l">Paciente / pessoa</th><th class="l">Procedimento / descrição</th><th class="l">Forma</th><th>Desconto</th><th>Valor</th><th class="l">Observação</th>' : '<th class="l">Data</th><th class="l">Conta em</th><th class="l">Categoria</th><th class="l">Credor</th><th class="l">Descrição</th><th class="l">Forma</th><th class="l">Parcelas</th><th>Valor</th>'}</tr></thead><tbody>
+        ${rows.map(r => ent ? `<tr data-id="${r.id}"><td class="l">${dBR(r.data)}</td><td class="l">${esc(r.tipo)}</td><td class="l">${esc(r.tipo === 'Odontológico' ? atendTxt(r.atendimento, r.convenio) : '')}</td><td class="l">${esc(r.pacientes?.nome || r.pessoa || '')}</td><td class="l wrap">${esc(r.descricao || '')}</td><td class="l">${esc(r.forma || '')}</td><td>${r.desconto_pct > 0 ? `${N(r.desconto_pct)}% (${R(N(r.valor_tabela) - N(r.valor))})` : ''}</td><td>${R(r.valor)}</td><td class="l wrap">${esc(r.obs || '')}</td></tr>`
         : `<tr data-id="${r.id}"><td class="l">${dBR(r.data)}</td><td class="l" style="text-transform:capitalize">${mesCurto(r.competencia.slice(0, 7))}/${r.competencia.slice(2, 4)}</td><td class="l">${esc(r.categoria)}</td><td class="l">${esc(r.credor || '')}</td><td class="l wrap">${esc(r.descricao || '')}</td><td class="l">${esc(r.forma || '')}</td><td class="l">${esc(r.parcelas || '')}</td><td>${R(r.valor)}</td></tr>`).join('')}
-        <tr class="tot"><td class="l" colspan="${ent ? 6 : 7}">${n} ${n === 1 ? 'lançamento' : 'lançamentos'}</td><td>${R(tot)}</td>${ent ? '<td></td>' : ''}</tr></tbody></table></div>`;
+        <tr class="tot"><td class="l" colspan="7">${n} ${n === 1 ? 'lançamento' : 'lançamentos'}</td><td>${R(tot)}</td>${ent ? '<td></td>' : ''}</tr></tbody></table></div>`;
     } else {
       const dias = {}; rows.forEach(r => (dias[r.data] = dias[r.data] || []).push(r));
       lista = Object.keys(dias).sort().reverse().map(d => { const it = dias[d], t = it.reduce((s, r) => s + N(r.valor), 0), dd = dataDe(d);
         return `<div class="dia-g"><div class="dia-h"><b>${DSEM[dd.getDay()]}, ${dd.getDate()} de ${MESES[dd.getMonth()]}${d.slice(0, 4) !== S.mes.slice(0, 4) ? ' de ' + d.slice(0, 4) : ''}</b><span>${it.length} ${it.length === 1 ? 'lançamento' : 'lançamentos'} · <strong>${R(t)}</strong></span></div><div class="lcs">
-        ${it.map(r => ent ? `<button class="lc" data-id="${r.id}" style="--c:var(--s-ent)"><span class="ib" style="--c:var(--s-ent)">${esc(iniciais(nomeDe(r)))}</span><span style="min-width:0"><div class="t">${esc(nomeDe(r))}</div><div class="s">${esc(r.descricao || '—')}${r.tipo !== 'Odontológico' ? ` <span class="tag ${r.tipo === 'Venda' ? 'acc' : 'gray'}">${esc(r.tipo)}</span>` : r.atendimento === 'convenio' ? ` <span class="tag">${esc(convNome(r.convenio))}</span>` : ''}</div></span><span class="v">${R(r.valor)}<small>${esc(r.forma || '')}</small></span></button>`
+        ${it.map(r => ent ? `<button class="lc" data-id="${r.id}" style="--c:var(--s-ent)"><span class="ib" style="--c:var(--s-ent)">${esc(iniciais(nomeDe(r)))}</span><span style="min-width:0"><div class="t">${esc(nomeDe(r))}</div><div class="s">${esc(r.descricao || '—')}${r.tipo !== 'Odontológico' ? ` <span class="tag ${r.tipo === 'Venda' ? 'acc' : 'gray'}">${esc(r.tipo)}</span>` : r.atendimento === 'convenio' ? ` <span class="tag">${esc(convNome(r.convenio))}</span>` : ''}${r.desconto_pct > 0 ? ` <span class="tag warn">−${N(r.desconto_pct)}%</span>` : ''}</div></span><span class="v">${R(r.valor)}<small>${esc(r.forma || '')}</small></span></button>`
           : `<button class="lc" data-id="${r.id}" style="--c:var(--s-sai)"><span class="ib" style="--c:var(--s-sai)">${esc(iniciais(r.categoria))}</span><span style="min-width:0"><div class="t">${esc(nomeDe(r))}</div><div class="s">${esc(r.categoria)}${r.credor && r.descricao ? ' · ' + esc(r.descricao) : ''}${r.data.slice(0, 7) !== S.mes ? ` <span class="tag warn">pago em ${dBR(r.data)}</span>` : ''}</div></span><span class="v">${R(r.valor)}<small>${esc(r.forma || '')}${r.parcelas && r.parcelas !== 'À vista' ? ' · ' + esc(r.parcelas) : ''}</small></span></button>`).join('')}</div></div>`; }).join('');
     }
     $('#corpo').innerHTML = `<div class="dash kp">${k.map(x => `<div class="c3">${x}</div>`).join('')}</div>${graf}
@@ -758,7 +762,8 @@ function formEntrada(r, pre) {
   const corpo = `
     <div class="seg" id="tipoSeg">${tipos.map(t => `<button type="button" data-t="${esc(t)}" class="${t === r.tipo ? 'on' : ''}" ${ro ? 'disabled' : ''}>${esc(t)}</button>`).join('')}</div>
     <div class="grid g2"><label class="f">Data do pagamento<input type="date" id="eData" value="${r.data}" ${ro ? 'disabled' : ''}></label>
-      <label class="f">Valor (R$)<input id="eValor" inputmode="decimal" placeholder="0,00" value="${fmtValorInput(r.valor)}" class="money" ${ro ? 'disabled' : ''}></label></div>
+      <label class="f">Valor (R$)<input id="eValor" inputmode="decimal" placeholder="0,00" value="${fmtValorInput(r.desconto_pct ? r.valor_tabela : r.valor)}" class="money" ${ro ? 'disabled' : ''}></label></div>
+    <div class="grid g2" id="eDescW"><label class="f">Desconto (%)<input id="eDescP" type="number" min="0" max="${descMax()}" step="1" placeholder="0" value="${r.desconto_pct || ''}" ${ro ? 'disabled' : ''}><span class="h">Só no Particular, até ${descMax()}%.</span></label><div class="f"><span>Valor cobrado</span><b id="eFinal" style="font-size:18px;padding-top:8px"></b></div></div>
     <label class="f"><span id="lPessoa">Paciente</span><input id="ePessoa" list="dlPac" autocomplete="off" value="${esc(nomeAtual)}" ${ro ? 'disabled' : ''}><span class="h" id="hPessoa"></span></label>
     <datalist id="dlPac">${S.pacs.filter(p => p.ativo).map(p => `<option value="${esc(p.nome)}">`).join('')}</datalist>
     <label class="f">Procedimento / descrição<input id="eDesc" list="dlProc" autocomplete="off" value="${esc(r.descricao || '')}" ${ro ? 'disabled' : ''}></label>
@@ -772,11 +777,15 @@ function formEntrada(r, pre) {
   if (novo && !ro) botoes.unshift({ t: 'Lançar e fazer outra', f: () => salvarEntrada(r, novo, true) });
   abrirModal(novo ? 'Nova entrada' : 'Entrada', corpo, botoes, !novo && pode.alterar() ? [{ t: 'Excluir', c: 'danger', f: () => excluir('entradas', r.id, 'esta entrada') }] : []);
   let tipo = r.tipo;
+  // desconto só no Odontológico + Particular
+  function mostraFinal() { const w = $('#eDescW'); if (!w) return; const part = tipo === 'Odontológico' && $('#eAt')?.value === 'particular';
+    w.style.display = part ? '' : 'none'; const b = parseValor($('#eValor').value), d = N($('#eDescP').value);
+    $('#eFinal').textContent = b > 0 ? R(aplicaDesc(b, Math.min(Math.max(d, 0), 100))) + (d > 0 ? ` (−${R(b - aplicaDesc(b, d))})` : '') : '—'; }
   const atualizaPessoa = () => {
     const pac = tipo === 'Odontológico';
     $('#lPessoa').textContent = pac ? 'Paciente' : (tipo === 'Venda' ? 'Comprador' : 'Recebido de');
     $('#ePessoa').setAttribute('list', pac ? 'dlPac' : '');
-    $('#eAtW').style.display = pac ? '' : 'none';
+    $('#eAtW').style.display = pac ? '' : 'none'; mostraFinal();
     const v = $('#ePessoa').value.trim();
     $('#hPessoa').textContent = pac && v && !acharPaciente(v) ? 'Paciente novo: será cadastrado ao salvar.' : '';
   };
@@ -786,14 +795,18 @@ function formEntrada(r, pre) {
   let sugerido = novo && r.valor != null ? fmtValorInput(r.valor) : null;
   const sugerir = () => { const { atendimento: at, convenio: cv } = lerAtend('e'); const v = precoProc($('#eDesc').value, at || 'particular', cv);
     if (v != null && v > 0 && (!$('#eValor').value || $('#eValor').value === sugerido)) { sugerido = fmtValorInput(v); $('#eValor').value = sugerido; } };
-  $('#eDesc').onchange = sugerir; ligarAtend('e', sugerir);
+  $('#eDesc').onchange = sugerir; ligarAtend('e', () => { sugerir(); mostraFinal(); });
+  $('#eValor').addEventListener('input', mostraFinal); $('#eDescP').oninput = mostraFinal; mostraFinal();
   formEntrada.tipo = () => tipo;
 }
 const acharPaciente = nome => S.pacs.find(p => norm(p.nome) === norm(nome));
 async function salvarEntrada(r, novo, outra) {
-  const tipo = formEntrada.tipo(), data = $('#eData').value, valor = parseValor($('#eValor').value), nome = $('#ePessoa').value.trim();
+  const tipo = formEntrada.tipo(), data = $('#eData').value, base = parseValor($('#eValor').value), nome = $('#ePessoa').value.trim();
   if (!data) return toast('Informe a data.', true);
-  if (!(valor > 0)) return toast('Informe um valor maior que zero.', true);
+  if (!(base > 0)) return toast('Informe um valor maior que zero.', true);
+  const dPct = tipo === 'Odontológico' && $('#eAt')?.value === 'particular' ? N($('#eDescP').value) : 0;
+  if (dPct < 0 || dPct > descMax()) return toast(`O desconto vai de 0 a ${descMax()}%.`, true);
+  const valor = aplicaDesc(base, dPct);
   if (tipo === 'Odontológico' && !nome) return toast('Informe o paciente.', true);
   const at = tipo === 'Odontológico' ? lerAtend('e') : { atendimento: null, convenio: null };
   if (tipo === 'Odontológico' && !at.atendimento && (novo || r.atendimento)) return toast('Escolha o atendimento: Particular ou Convênio.', true);
@@ -804,7 +817,7 @@ async function salvarEntrada(r, novo, outra) {
     if (!p) { const { data: np, error } = await db.from('pacientes').insert({ nome }).select('id,nome,ativo').single(); if (error) throw error; p = np; S.pacs.push(p); S.pacs.sort((a, b) => a.nome.localeCompare(b.nome)); }
     paciente = p.id;
   } else pessoa = nome || null;
-  const row = { data, tipo, paciente, pessoa, valor, descricao: $('#eDesc').value.trim() || null, forma: $('#eForma').value || null, obs: $('#eObs').value.trim() || null, atendimento: at.atendimento, convenio: at.convenio };
+  const row = { data, tipo, paciente, pessoa, valor, descricao: $('#eDesc').value.trim() || null, forma: $('#eForma').value || null, obs: $('#eObs').value.trim() || null, atendimento: at.atendimento, convenio: at.convenio, valor_tabela: dPct > 0 ? base : null, desconto_pct: dPct > 0 ? dPct : null };
   if (!novo && data.slice(0, 7) !== (r.data || '').slice(0, 7)) row.competencia = data.slice(0, 7) + '-01';
   const q = novo ? db.from('entradas').insert(row).select('id').single() : db.from('entradas').update(row).eq('id', r.id);
   const { data: salvo, error } = await q; if (error) throw error;
@@ -924,7 +937,7 @@ async function fichaPaciente(p) {
 /* ---------- Excel ---------- */
 async function precisaXLSX() { for (let i = 0; i < 30 && !window.XLSX; i++) await new Promise(r => setTimeout(r, 200)); if (!window.XLSX) throw new Error('Não foi possível carregar o gerador de Excel. Verifique a internet.'); }
 function baixarXLSX(abas, nome) { const wb = XLSX.utils.book_new(); abas.forEach(([n, linhas]) => { const ws = XLSX.utils.json_to_sheet(linhas); ws['!cols'] = Object.keys(linhas[0] || {}).map(k => ({ wch: Math.max(10, k.length + 2) })); XLSX.utils.book_append_sheet(wb, ws, n); }); XLSX.writeFile(wb, nome); }
-const linhaE = r => ({ Data: dBR(r.data), Tipo: r.tipo, Atendimento: r.tipo === 'Odontológico' ? atendTxt(r.atendimento, r.convenio) : '', 'Paciente/Pessoa': r.pacientes?.nome || r.pessoa || '', 'Descrição': r.descricao || '', 'Valor (R$)': N(r.valor), 'Forma de pagamento': r.forma || '', 'Observação': r.obs || '' });
+const linhaE = r => ({ Data: dBR(r.data), Tipo: r.tipo, Atendimento: r.tipo === 'Odontológico' ? atendTxt(r.atendimento, r.convenio) : '', 'Paciente/Pessoa': r.pacientes?.nome || r.pessoa || '', 'Descrição': r.descricao || '', 'Valor de tabela (R$)': r.desconto_pct > 0 ? N(r.valor_tabela) : N(r.valor), 'Desconto (%)': N(r.desconto_pct), 'Valor (R$)': N(r.valor), 'Forma de pagamento': r.forma || '', 'Observação': r.obs || '' });
 const linhaS = r => ({ 'Mês': mesNome(r.competencia.slice(0, 7)), Data: dBR(r.data), Categoria: r.categoria, Credor: r.credor || '', 'Descrição': r.descricao || '', 'Valor (R$)': N(r.valor), 'Forma de pagamento': r.forma || '', Parcelamento: r.parcelas || '', 'Observação': r.obs || '' });
 async function exportarMes(tab, data) { try { await precisaXLSX(); baixarXLSX([[tab === 'entradas' ? 'Entradas' : 'Saídas', data.map(tab === 'entradas' ? linhaE : linhaS)]], `Oralis ${tab} ${S.mes}.xlsx`); } catch (e) { erro(e); } }
 async function exportarAno(linhas, t) {
@@ -948,6 +961,7 @@ async function abaProcs() {
   $('#aba').innerHTML = `<div class="card"><div class="listhead"><span>${S.procs.length} procedimentos · o valor do atendimento escolhido é sugerido ao lançar e ao agendar</span>${pode.cadastros() ? `<button class="btn sm pri" id="nv">${I.mais}Novo</button>` : ''}</div>
     <div class="it proc-cab" style="${col};cursor:default"><div>Procedimento</div><div class="val">Particular</div>${convs.map(c => `<div class="val">${esc(c.nome)}</div>`).join('')}</div>
     <div class="list">${S.procs.map(p => `<div class="it" data-id="${p.id}" style="${col}"><div class="t">${esc(p.nome)} ${p.ativo ? '' : '<span class="tag gray">inativo</span>'}<small style="display:block;color:var(--muted);font-weight:400">${p.duracao_min ? p.duracao_min + ' min' : 'duração padrão'}</small></div><div class="val">${p.valor_padrao != null ? R(p.valor_padrao) : '<span class="note">—</span>'}</div>${convs.map(c => { const x = preco(p, c); return `<div class="val">${x ? R(x.valor) : '<span class="note">—</span>'}</div>`; }).join('')}</div>`).join('')}</div></div>
+    <div class="card pad" style="margin-top:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:220px"><b>Desconto máximo no Particular: ${descMax()}%</b><div class="note">Vale ao lançar o pagamento de uma consulta e numa nova entrada. Acima disso o Oralis não deixa lançar.</div></div>${pode.cadastros() ? '<button class="btn sm" id="dMax">Mudar</button>' : ''}</div>
     <p class="note" style="margin-top:12px">Cortesia e Social não têm valor: essas consultas não geram lançamento de entrada. Os convênios são cadastrados em Financeiro → Convênios.</p>`;
   const form = p => {
     if (!pode.cadastros()) return; p = p || { ativo: true };
@@ -974,6 +988,8 @@ async function abaProcs() {
       p.id ? [{ t: 'Excluir', c: 'danger', f: async () => { if (!await confirmar('Excluir este procedimento da lista? Os lançamentos antigos não mudam.')) return; const { error } = await db.from('procedimentos').delete().eq('id', p.id); if (error) return erro(error); toast('Excluído.'); abaProcs(); } }] : []);
   };
   $('#nv') && ($('#nv').onclick = () => form());
+  $('#dMax') && ($('#dMax').onclick = () => abrirModal('Desconto máximo', `<label class="f">Desconto máximo no Particular (%)<input id="xDm" type="number" min="0" max="100" step="1" value="${descMax()}"></label>`,
+    [{ t: 'Salvar', c: 'pri', f: async () => { const v = Math.round(+$('#xDm').value); if (!(v >= 0 && v <= 100)) return toast('Use um número de 0 a 100.', true); await salvarConfig([['desconto_max', v]]); fecharModal(); toast('Limite salvo.'); abaProcs(); } }]));
   document.querySelectorAll('#aba .list .it').forEach(el => el.onclick = () => form(S.procs.find(p => p.id === el.dataset.id)));
 }
 async function abaConvenios() {
@@ -1263,11 +1279,15 @@ async function formConsulta(a, pre) {
   const ini = hm(a.hora_ini), fim = hm(a.hora_fim) || deMin(aMin(ini) + duracaoPadrao());
   const procs = S.procs.filter(p => p.ativo);
   let entrada = null;
-  if (a.entrada) { const { data } = await db.from('entradas').select('valor,forma,data').eq('id', a.entrada).maybeSingle(); entrada = data; }
+  if (!novo && a.situacao === 'atendido') {
+    const { data } = await db.from('entradas').select('id,valor,forma,data,agendamento').or(`agendamento.eq.${a.id}${a.entrada ? ',id.eq.' + a.entrada : ''}`);
+    if (data?.length) entrada = { valor: data.reduce((t, e) => t + N(e.valor), 0), forma: [...new Set(data.map(e => e.forma).filter(Boolean))].join(', '), qtd: data.length };
+  }
+  const linhaProc = n => `<div class="proc-r"><input class="cProcI" list="dlProcA" autocomplete="off" placeholder="Procedimento" value="${esc(n || '')}" ${dis}>${ed ? '<button type="button" class="btn sm ghost proc-x" aria-label="Tirar procedimento">×</button>' : ''}</div>`;
   const corpo = `
     <label class="f">Paciente<input id="cPac" list="dlPacA" autocomplete="off" value="${esc(a.pacientes?.nome || '')}" ${dis}><span class="h" id="hPac"></span></label>
     <datalist id="dlPacA">${S.pacs.filter(p => p.ativo).map(p => `<option value="${esc(p.nome)}">`).join('')}</datalist>
-    <label class="f">Procedimento<input id="cProc" list="dlProcA" autocomplete="off" value="${esc(a.procedimento || '')}" ${dis}><span class="h" id="hProc"></span></label>
+    <div class="f"><span>Procedimentos</span><div id="cProcs" class="procs-l">${(listaProcs(a).length ? listaProcs(a) : ['']).map(linhaProc).join('')}</div>${ed ? `<button type="button" class="btn sm ghost" id="cProcAdd" style="justify-self:start">${I.mais}Adicionar procedimento</button>` : ''}</div>
     <datalist id="dlProcA">${procs.map(p => `<option value="${esc(p.nome)}">${p.duracao_min ? p.duracao_min + ' min' : ''}</option>`).join('')}</datalist>
     ${camposAtend('c', a.atendimento, a.convenio, dis, true)}<div class="note" id="cPreco" style="margin-top:-6px"></div>
     <div class="grid g3"><label class="f">Data<input type="date" id="cData" value="${a.data}" ${dis}></label><label class="f">Início<input type="time" step="300" id="cIni" value="${ini}" ${dis}></label><label class="f">Fim<input type="time" step="300" id="cFim" value="${fim}" ${dis}></label></div>
@@ -1275,7 +1295,7 @@ async function formConsulta(a, pre) {
     ${!novo ? `<div><div style="font-size:13px;font-weight:600;color:var(--muted);margin-bottom:6px">Situação</div><div class="seg sit" id="cSit">${Object.entries(SITU).map(([k, n]) => `<button type="button" data-s="${k}" style="--c:${corSit(k)}" class="${k === a.situacao ? 'on' : ''}" ${dis}>${n}</button>`).join('')}</div></div>` : ''}
     <label class="f">Observação<input id="cObs" value="${esc(a.obs || '')}" ${dis}></label>
     ${!novo && a.situacao === 'atendido' ? `<div class="ag-acoes">
-      ${a.situacao === 'atendido' ? (entrada ? `<span class="tag ok">Pagamento lançado: ${R(entrada.valor)}${entrada.forma ? ' · ' + esc(entrada.forma) : ''}</span>` : semFinanceiro(a.atendimento) ? `<span class="tag gray">${ATEND[a.atendimento]}: sem lançamento financeiro</span>` : pode.lancar() ? `<button class="btn sm" id="cPag">${I.mais}Lançar pagamento</button>` : '') : ''}
+      ${a.situacao === 'atendido' ? (entrada ? `<span class="tag ok">Pagamento lançado: ${R(entrada.valor)}${entrada.qtd > 1 ? ` (${entrada.qtd} lançamentos)` : ''}${entrada.forma ? ' · ' + esc(entrada.forma) : ''}</span>` : semFinanceiro(a.atendimento) ? `<span class="tag gray">${ATEND[a.atendimento]}: sem lançamento financeiro</span>` : pode.lancar() ? `<button class="btn sm" id="cPag">${I.mais}Lançar pagamento</button>` : '') : ''}
     </div>` : ''}
     ${!novo ? `<div class="note">Marcado em ${new Date(a.criado_em).toLocaleString('pt-BR')}</div>` : ''}
     ${!ed ? '<div class="note warn">Seu nível de acesso só permite ver a agenda.</div>' : ''}`;
@@ -1296,28 +1316,29 @@ async function formConsulta(a, pre) {
     if (d && feriadosDo(d).length) msgs.unshift('Feriado: ' + feriadoTxt(d) + '.');
     $('#cAviso').textContent = msgs.join(' '); $('#cAviso').className = 'note' + (msgs.length ? ' warn' : '');
   };
-  $('#cProc').onchange = () => {
-    const p = S.procs.find(x => norm(x.nome) === norm($('#cProc').value));
-    $('#hProc').textContent = p?.duracao_min ? `Duração: ${p.duracao_min} min` : '';
-    if (p?.duracao_min && $('#cIni').value) { $('#cFim').value = deMin(aMin($('#cIni').value) + p.duracao_min); avisos(); }
-  };
-  $('#cIni').onchange = () => { const p = S.procs.find(x => norm(x.nome) === norm($('#cProc').value)); const dur = !fimMexido ? (p?.duracao_min || duracaoPadrao()) : Math.max(5, aMin(fim) - aMin(ini)); if ($('#cIni').value) $('#cFim').value = deMin(Math.min(1439, aMin($('#cIni').value) + dur)); avisos(); };
+  // o fim fica por conta de quem marca: ao mudar o início, só mantém a mesma duração
+  let iniAnt = $('#cIni').value;
+  $('#cIni').onchange = () => { const dur = Math.max(5, (aMin($('#cFim').value) ?? aMin(iniAnt) + duracaoPadrao()) - aMin(iniAnt)); if ($('#cIni').value) $('#cFim').value = deMin(Math.min(1439, aMin($('#cIni').value) + dur)); iniAnt = $('#cIni').value; avisos(); };
   $('#cFim').onchange = () => { fimMexido = true; avisos(); };
   $('#cData').onchange = avisos; $('#cPac').oninput = avisos; avisos();
   const mostraPreco = () => { const { atendimento: at, convenio: cv } = lerAtend('c'), el = $('#cPreco'); if (!el) return;
     if (semFinanceiro(at)) { el.textContent = `${ATEND[at]}: não gera lançamento de entrada.`; return; }
-    const v = $('#cProc').value.trim() && at && (at !== 'convenio' || cv) ? precoProc($('#cProc').value, at, cv) : null;
-    el.textContent = v != null ? `Valor ${at === 'convenio' ? 'no ' + convNome(cv) : 'particular'}: ${R(v)}` : ''; };
-  ligarAtend('c', mostraPreco); $('#cProc').addEventListener('change', mostraPreco); mostraPreco();
+    const ps = lerProcs(); if (!ps.length || !at || (at === 'convenio' && !cv)) { el.textContent = ''; return; }
+    const vs = ps.map(n => [n, precoProc(n, at, cv)]), tot = vs.reduce((t, [, v]) => t + N(v), 0);
+    el.textContent = `Valor ${at === 'convenio' ? 'no ' + convNome(cv) : 'particular'}: ` + vs.map(([n, v]) => `${n} ${v != null ? R(v) : '(sem valor)'}`).join(' + ') + (vs.length > 1 ? ` = ${R(tot)}` : ''); };
+  const ligarProcs = () => { document.querySelectorAll('.cProcI').forEach(i => i.onchange = mostraPreco); document.querySelectorAll('.proc-x').forEach(b => b.onclick = () => { if (document.querySelectorAll('.proc-r').length > 1) b.closest('.proc-r').remove(); else b.closest('.proc-r').querySelector('input').value = ''; mostraPreco(); }); };
+  $('#cProcAdd') && ($('#cProcAdd').onclick = () => { $('#cProcs').insertAdjacentHTML('beforeend', linhaProc('')); ligarProcs(); [...document.querySelectorAll('.cProcI')].pop().focus(); });
+  ligarAtend('c', mostraPreco); ligarProcs(); mostraPreco();
   $('#cPag') && ($('#cPag').onclick = () => lancarPagamento(a));
 }
 
+const lerProcs = () => [...document.querySelectorAll('.cProcI')].map(i => i.value.trim()).filter(Boolean);
 async function salvarConsulta(a, novo) {
   const nome = $('#cPac').value.trim(), data = $('#cData').value, hi = $('#cIni').value, hf = $('#cFim').value;
   if (!nome) return toast('Informe o paciente.', true);
   if (!data || !hi || !hf) return toast('Informe a data e os horários.', true);
   if (aMin(hf) <= aMin(hi)) return toast('O fim precisa ser depois do início.', true);
-  const at = lerAtend('c'), proc = ($('#cProc')?.value || '').trim() || null, obs = ($('#cObs')?.value || '').trim() || null; // lidos antes do aviso de encaixe, que fecha o formulário
+  const at = lerAtend('c'), procs = lerProcs(), proc = procs.join(' + ') || null, obs = ($('#cObs')?.value || '').trim() || null; // lidos antes do aviso de encaixe, que fecha o formulário
   if (!at.atendimento && (novo || a.atendimento)) return toast('Escolha o atendimento: Particular, Convênio, Cortesia ou Social.', true);
   if (at.atendimento === 'convenio' && !at.convenio) return toast('Escolha o convênio.', true);
   const sit = novo ? 'agendado' : formConsulta.sit();
@@ -1328,10 +1349,10 @@ async function salvarConsulta(a, novo) {
   if (choques.length) avisos.push('Já existe neste horário: ' + choques.map(x => `${hm(x.hora_ini)}–${hm(x.hora_fim)} ${x.tipo === 'bloqueio' ? 'bloqueio' + (x.obs ? ' (' + x.obs + ')' : '') : x.pacientes?.nome || ''}`).map(esc).join('; ') + '.');
   if (sit !== 'desmarcado' && !dentroDoHorario(data, aMin(hi), aMin(hf))) avisos.push('O horário fica fora do atendimento da profissional (ou no almoço).');
   if (sit !== 'desmarcado' && feriadosDo(data).length && (novo || data !== a.data)) avisos.push('Este dia é feriado: ' + esc(feriadoTxt(data)) + '.');
-  if (avisos.length && !await confirmar(avisos.join('<br><br>') + '<br><br>Marcar assim mesmo (encaixe)?', 'Marcar assim mesmo')) { const vals = { data, hora_ini: hi, hora_fim: hf, procedimento: proc, obs, situacao: sit, ...at, pacientes: { ...(a.pacientes || {}), nome } }; novo ? formConsulta(null, vals) : formConsulta({ ...a, ...vals }); return; }
+  if (avisos.length && !await confirmar(avisos.join('<br><br>') + '<br><br>Marcar assim mesmo (encaixe)?', 'Marcar assim mesmo')) { const vals = { data, hora_ini: hi, hora_fim: hf, procedimento: proc, procedimentos: procs, obs, situacao: sit, ...at, pacientes: { ...(a.pacientes || {}), nome } }; novo ? formConsulta(null, vals) : formConsulta({ ...a, ...vals }); return; }
   let p = acharPaciente(nome);
   if (!p) { const { data: np, error } = await db.from('pacientes').insert({ nome }).select('id,nome,ativo').single(); if (error) throw error; p = np; S.pacs.push(p); S.pacs.sort((x, y) => x.nome.localeCompare(y.nome)); }
-  const row = { data, hora_ini: hi, hora_fim: hf, tipo: 'consulta', paciente: p.id, procedimento: proc, situacao: sit, obs, atendimento: at.atendimento, convenio: at.convenio };
+  const row = { data, hora_ini: hi, hora_fim: hf, tipo: 'consulta', paciente: p.id, procedimento: proc, procedimentos: procs.length ? procs : null, situacao: sit, obs, atendimento: at.atendimento, convenio: at.convenio };
   const q = novo ? db.from('agendamentos').insert(row).select('*, pacientes(nome,telefone,telefone2)').single() : db.from('agendamentos').update(row).eq('id', a.id).select('*, pacientes(nome,telefone,telefone2)').single();
   const { data: salvo, error } = await q; if (error) throw error;
   fecharModal(); toast(novo ? 'Consulta marcada.' : 'Consulta salva.');
@@ -1339,11 +1360,47 @@ async function salvarConsulta(a, novo) {
   if (sit === 'atendido' && a.situacao !== 'atendido' && !salvo.entrada && pode.lancar() && !semFinanceiro(salvo.atendimento)) lancarPagamento(salvo);
 }
 
+// Ao marcar Atendido: um lançamento por procedimento, com desconto em % só no Particular
 function lancarPagamento(a) {
   if (semFinanceiro(a.atendimento)) return;
-  formEntrada(null, { data: hoje(), tipo: 'Odontológico', pacientes: { nome: a.pacientes?.nome || '' }, descricao: a.procedimento || '', valor: precoProc(a.procedimento, a.atendimento || 'particular', a.convenio), atendimento: a.atendimento || 'particular', convenio: a.convenio || null, obs: `Consulta de ${dBR(a.data)} às ${hm(a.hora_ini)}`,
-    depois: async id => { const { error } = await db.from('agendamentos').update({ entrada: id }).eq('id', a.id); if (error) throw error; } });
-  toast('Consulta atendida. Lance o pagamento.');
+  const at = a.atendimento || 'particular', cv = a.convenio || null, part = at === 'particular', mx = descMax();
+  const formas = S.formas.filter(f => f.ativo).map(f => f.nome);
+  const linha = n => { const v = precoProc(n, at, cv); return `<div class="pg-r"><input class="pgN" list="dlProcP" autocomplete="off" placeholder="Procedimento" value="${esc(n || '')}" aria-label="Procedimento">
+    <input class="pgV money" inputmode="decimal" placeholder="0,00" value="${fmtValorInput(v)}" aria-label="Valor">
+    ${part ? `<input class="pgD" type="number" min="0" max="${mx}" step="1" placeholder="% desc." aria-label="Desconto em %">` : '<span class="pg-sd">—</span>'}
+    <b class="pgF"></b><button type="button" class="btn sm ghost pg-x" aria-label="Tirar">×</button></div>`; };
+  const procs = listaProcs(a).length ? listaProcs(a) : [''];
+  abrirModal('Lançar pagamento', `<div class="note">${esc(a.pacientes?.nome || '')} · consulta de ${dBR(a.data)} às ${hm(a.hora_ini)} · <b>${esc(atendTxt(at, cv))}</b></div>
+    <datalist id="dlProcP">${S.procs.filter(p => p.ativo).map(p => `<option value="${esc(p.nome)}">`).join('')}</datalist>
+    <div class="pg-cab"><span>Procedimento</span><span>Valor (R$)</span><span>Desconto (%)</span><span>Cobrado</span><span></span></div>
+    <div id="pgL">${procs.map(linha).join('')}</div>
+    <button type="button" class="btn sm ghost" id="pgAdd" style="justify-self:start">${I.mais}Adicionar procedimento</button>
+    <div class="pg-tot" id="pgTot"></div>
+    <div class="note">${part ? `Desconto em % sobre o valor de cada procedimento, até ${mx}%.` : 'No convênio vale o valor da tabela, sem desconto.'} Cada procedimento vira um lançamento em Entradas.</div>
+    <div class="grid g2"><label class="f">Data do pagamento<input type="date" id="pgData" value="${hoje()}"></label><label class="f">Forma de pagamento<select id="pgForma">${opts(formas, 'Pix', '—')}</select></label></div>
+    <label class="f">Observação<input id="pgObs" value="Consulta de ${dBR(a.data)} às ${hm(a.hora_ini)}"></label>`,
+    [{ t: 'Lançar pagamento', c: 'pri', f: async () => {
+      const it = [...document.querySelectorAll('.pg-r')].map(r => ({ nome: r.querySelector('.pgN').value.trim(), base: parseValor(r.querySelector('.pgV').value), d: part ? N(r.querySelector('.pgD').value) : 0 })).filter(x => x.nome || x.base > 0);
+      if (!it.length) return toast('Informe ao menos um procedimento.', true);
+      if (it.some(x => !x.nome)) return toast('Informe o nome de cada procedimento.', true);
+      if (it.some(x => !(x.base > 0))) return toast('Informe o valor de cada procedimento.', true);
+      if (it.some(x => x.d < 0 || x.d > mx)) return toast(`O desconto vai de 0 a ${mx}%.`, true);
+      const data = $('#pgData').value; if (!data) return toast('Informe a data.', true);
+      const rows = it.map(x => ({ data, tipo: 'Odontológico', paciente: a.paciente, descricao: x.nome, valor: aplicaDesc(x.base, x.d), valor_tabela: x.d > 0 ? x.base : null, desconto_pct: x.d > 0 ? x.d : null, forma: $('#pgForma').value || null, obs: $('#pgObs').value.trim() || null, atendimento: at, convenio: cv, agendamento: a.id }));
+      const { data: sv, error } = await db.from('entradas').insert(rows).select('id'); if (error) throw error;
+      const { error: e2 } = await db.from('agendamentos').update({ entrada: sv[0].id }).eq('id', a.id); if (e2) throw e2;
+      fecharModal(); toast(rows.length > 1 ? `${rows.length} lançamentos feitos em Entradas.` : 'Pagamento lançado.'); render();
+    } }]);
+  const conta = () => { let tot = 0, desc = 0;
+    document.querySelectorAll('.pg-r').forEach(r => { const b = parseValor(r.querySelector('.pgV').value), d = part ? N(r.querySelector('.pgD').value) : 0, ok = b > 0, f = ok ? aplicaDesc(b, Math.min(Math.max(d, 0), 100)) : 0;
+      r.querySelector('.pgF').textContent = ok ? R(f) : '—'; r.classList.toggle('erro', part && (d < 0 || d > mx)); if (ok) { tot += f; desc += b - f; } });
+    $('#pgTot').innerHTML = `Total a receber: <b>${R(tot)}</b>${desc > 0 ? ` <span>· descontos ${R(desc)}</span>` : ''}`; };
+  const ligar = () => { document.querySelectorAll('.pg-r input').forEach(i => i.oninput = conta);
+    document.querySelectorAll('.pgN').forEach(i => i.onchange = () => { const v = precoProc(i.value, at, cv), vi = i.closest('.pg-r').querySelector('.pgV'); if (v != null && !vi.value) vi.value = fmtValorInput(v); conta(); });
+    document.querySelectorAll('.pg-x').forEach(b => b.onclick = () => { if (document.querySelectorAll('.pg-r').length > 1) b.closest('.pg-r').remove(); conta(); }); };
+  $('#pgAdd').onclick = () => { $('#pgL').insertAdjacentHTML('beforeend', linha('')); ligar(); conta(); };
+  ligar(); conta();
+  toast('Consulta atendida. Confira valores e descontos e lance o pagamento.');
 }
 
 /* ----- bloqueio (folga, feriado, curso, compromisso) ----- */
