@@ -2,7 +2,7 @@
    Created by A.F. de Souza. */
 'use strict';
 const C = window.ORALIS_CONFIG;
-const VERSAO_APP = '16/12/2026 v2.1';
+const VERSAO_APP = '18/12/2026 v3';
 let db, eu = null, nivel = null;
 const S = { cfg: {}, procs: [], cats: [], formas: [], pacs: [], view: 'inicio', mes: mesAtual(), ano: new Date().getFullYear(), busca: '', aba: 'procedimentos' };
 
@@ -32,8 +32,79 @@ const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLow
 function toast(msg, err) { const t = $('#toast'); t.textContent = msg; t.className = err ? 'err' : ''; clearTimeout(toast.h); toast.h = setTimeout(() => t.className = 'hide', err ? 5000 : 2600); }
 function erro(e) { console.error(e); let m = e?.message || String(e); if (/row-level security|42501|permission/i.test(m)) m = 'Você não tem permissão para fazer isso.'; if (/foreign key|23503/i.test(m)) m = 'Não é possível excluir: há registros ligados a este item (por exemplo, consultas na agenda).'; if (/Failed to fetch|NetworkError/i.test(m)) m = 'Sem conexão com a internet. Tente de novo.'; toast(m, true); }
 const NIVEIS = { admin: 'Administrador', gerente: 'Dentista', operador: 'Operador', consulta: 'Consulta' };
-const pode = { ver: () => !!nivel, lancar: () => ['admin', 'gerente', 'operador'].includes(nivel), editar: () => ['admin', 'gerente'].includes(nivel), admin: () => nivel === 'admin', financeiro: () => ['admin', 'gerente', 'consulta'].includes(nivel) };
+// Permissões: padrão de cada nível + exceções individuais que o dono marca em "O que cada nível pode"
+const PERM_PADRAO = {
+  agenda_ver: ['admin', 'gerente', 'operador', 'consulta'], agenda_marcar: ['admin', 'gerente', 'operador'], agenda_excluir: ['admin', 'gerente'],
+  lancar: ['admin', 'gerente', 'operador'], alterar: ['admin', 'gerente'], financeiro: ['admin', 'gerente', 'consulta'],
+  cadastros: ['admin', 'gerente'], historico: ['admin', 'gerente'], config: ['admin']
+};
+const PERM_ITENS = [
+  ['agenda_ver', 'Ver a agenda'], ['agenda_marcar', 'Marcar, remarcar e mudar a situação das consultas'], ['agenda_excluir', 'Excluir consultas e bloqueios'],
+  ['lancar', 'Lançar entradas, saídas e pacientes'], ['alterar', 'Alterar ou excluir lançamentos e fichas de pacientes'], ['financeiro', 'Ver Painel e Demonstrativo'],
+  ['cadastros', 'Mudar horários, cores, feriados e cadastros (procedimentos, convênios, categorias…)'], ['historico', 'Ver o Histórico'], ['config', 'Liberar pessoas e mudar configurações']
+];
+function permDe(pf, k) { if (!pf) return false; if (pf.dono) return true; if (!pf.nivel) return false; const x = (pf.permissoes || {})[k]; return typeof x === 'boolean' ? x : (PERM_PADRAO[k] || []).includes(pf.nivel); }
+const tem = k => permDe(eu?.perfil, k);
+const pode = {
+  ver: () => !!nivel, agenda: () => tem('agenda_ver'), marcar: () => tem('agenda_marcar'), excluirAg: () => tem('agenda_excluir'),
+  lancar: () => tem('lancar'), alterar: () => tem('alterar'), financeiro: () => tem('financeiro'), cadastros: () => tem('cadastros'),
+  historico: () => tem('historico'), admin: () => tem('config')
+};
 const pct = () => N(S.cfg.pct_profissional ?? 40);
+
+/* ---------- atendimento e convênios ---------- */
+const ATEND = { particular: 'Particular', convenio: 'Convênio', cortesia: 'Cortesia', social: 'Social' };
+const convNome = id => (S.convs || []).find(c => c.id === id)?.nome || 'Convênio';
+const atendTxt = (at, conv) => !at ? '' : at === 'convenio' ? convNome(conv) : ATEND[at];
+const semFinanceiro = at => at === 'cortesia' || at === 'social';
+// valor do procedimento no atendimento escolhido: Particular = valor padrão; convênio = preço da tabela
+function precoProc(nomeProc, at, conv) {
+  const p = S.procs.find(x => norm(x.nome) === norm(nomeProc || '')); if (!p) return null;
+  if (at === 'convenio') { const pr = (S.precos || []).find(x => x.procedimento === p.id && x.convenio === conv); return pr ? N(pr.valor) : null; }
+  if (semFinanceiro(at)) return null;
+  return p.valor_padrao ?? null;
+}
+// campos "Atendimento" + "Convênio" (consulta: com Cortesia e Social; entrada: só Particular e Convênio)
+function camposAtend(pref, at, conv, dis, comGratis) {
+  const lista = Object.entries(ATEND).filter(([k]) => comGratis || !semFinanceiro(k));
+  const convs = (S.convs || []).filter(c => c.ativo || c.id === conv);
+  return `<div class="grid g2"><label class="f">Atendimento<select id="${pref}At" ${dis}><option value="">Escolha…</option>${lista.map(([k, n]) => `<option value="${k}" ${k === at ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    <label class="f" id="${pref}ConvL" style="${at === 'convenio' ? '' : 'display:none'}">Convênio<select id="${pref}Conv" ${dis}>${convs.length === 1 ? '' : '<option value="">Escolha…</option>'}${convs.map(c => `<option value="${c.id}" ${c.id === conv ? 'selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></label></div>`;
+}
+function ligarAtend(pref, aoMudar) {
+  const at = $('#' + pref + 'At'); if (!at) return;
+  at.onchange = () => { $('#' + pref + 'ConvL').style.display = at.value === 'convenio' ? '' : 'none'; aoMudar && aoMudar(); };
+  $('#' + pref + 'Conv').onchange = () => aoMudar && aoMudar();
+}
+const lerAtend = pref => { const at = $('#' + pref + 'At')?.value || null; return { atendimento: at, convenio: at === 'convenio' ? ($('#' + pref + 'Conv').value || null) : null }; };
+
+/* ---------- feriados ---------- */
+const FER_NAC = [['01-01', 'Confraternização Universal'], ['04-21', 'Tiradentes'], ['05-01', 'Dia do Trabalho'], ['09-07', 'Independência do Brasil'], ['10-12', 'Nossa Senhora Aparecida'], ['11-02', 'Finados'], ['11-15', 'Proclamação da República'], ['11-20', 'Dia Nacional de Zumbi e da Consciência Negra'], ['12-25', 'Natal']];
+const FER_TIPO = { nacional: 'Nacional', facultativo: 'Ponto facultativo', estadual: 'Estadual', municipal: 'Municipal', outro: 'Outro' };
+let FER_CACHE = {};
+function pascoa(y) { // cálculo de Meeus/Jones/Butcher
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), mes = Math.floor((h + l - 7 * m + 114) / 31), dia = ((h + l - 7 * m + 114) % 31) + 1;
+  return y + '-' + String(mes).padStart(2, '0') + '-' + String(dia).padStart(2, '0');
+}
+// todos os feriados do ano, inclusive os ocultos (marcados com oculto: true)
+function feriadosAnoTodos(y) {
+  const p = pascoa(y), L = FER_NAC.map(([md, nome]) => ({ data: y + '-' + md, nome, tipo: 'nacional' }));
+  L.push({ data: somaDias(p, -2), nome: 'Sexta-feira Santa', tipo: 'nacional' });
+  if (S.cfg.feriados_facultativos !== false) L.push({ data: somaDias(p, -48), nome: 'Carnaval', tipo: 'facultativo' }, { data: somaDias(p, -47), nome: 'Carnaval', tipo: 'facultativo' }, { data: somaDias(p, -46), nome: 'Quarta-feira de Cinzas', tipo: 'facultativo' }, { data: somaDias(p, 60), nome: 'Corpus Christi', tipo: 'facultativo' });
+  (S.feriados || []).filter(f => f.ativo && (f.ano ? f.ano === y : !(f.pula_anos || []).includes(y))).forEach(f => {
+    const iso = y + '-' + String(f.mes).padStart(2, '0') + '-' + String(f.dia).padStart(2, '0');
+    if (dataDe(iso).getDate() === f.dia) L.push({ data: iso, nome: f.nome, tipo: f.tipo, id: f.id, local: true });
+  });
+  const ocultos = S.cfg.feriados_ocultos || [];
+  L.forEach(f => f.oculto = !f.local && ocultos.includes(f.data + '|' + f.nome));
+  return L.sort((a, b) => a.data.localeCompare(b.data));
+}
+function feriadosDo(iso) {
+  const y = +iso.slice(0, 4);
+  if (!FER_CACHE[y]) { FER_CACHE[y] = {}; feriadosAnoTodos(y).filter(f => !f.oculto).forEach(f => (FER_CACHE[y][f.data] = FER_CACHE[y][f.data] || []).push(f)); }
+  return FER_CACHE[y][iso] || [];
+}
+const feriadoTxt = iso => feriadosDo(iso).map(f => f.nome + (f.tipo === 'facultativo' ? ' (ponto facultativo)' : '')).join(' · ');
 
 /* ---------- ícones ---------- */
 const I = {
@@ -138,18 +209,20 @@ async function entrou(user) {
   await carregarBase();
   montarNav();
   ouvirMudancas();
-  ir('inicio');
+  ir(telas()[0][0]);
   if (pode.admin()) db.from('perfis').select('id', { count: 'exact', head: true }).is('nivel', null).eq('dono', false).then(({ count }) => { S.abaPend = count || 0; if (count) toast(`${count} ${count === 1 ? 'pessoa aguardando' : 'pessoas aguardando'} liberação em Ajustes → Pessoas e acessos.`); });
 }
 
 async function carregarBase() {
-  const [cfg, procs, cats, formas, pacs] = await Promise.all([
+  const [cfg, procs, cats, formas, pacs, convs, precos, fers] = await Promise.all([
     db.from('config').select('*'), db.from('procedimentos').select('*').order('nome'),
     db.from('categorias').select('*').order('nome'), db.from('formas_pagamento').select('*').order('ordem'),
-    carregarPacientes(true)
+    carregarPacientes(true), db.from('convenios').select('*').order('ordem').order('nome'),
+    db.from('procedimento_precos').select('*'), db.from('feriados').select('*').order('mes').order('dia')
   ]);
   S.cfg = Object.fromEntries((cfg.data || []).map(r => [r.chave, r.valor]));
   S.procs = procs.data || []; S.cats = cats.data || []; S.formas = formas.data || [];
+  S.convs = convs.data || []; S.precos = precos.data || []; S.feriados = fers.data || []; FER_CACHE = {};
   carregarHorarios().catch(() => {});
   const nome = S.cfg.consultorio || 'Consultório';
 }
@@ -161,11 +234,11 @@ async function carregarPacientes(silencioso) {
 
 /* ---------- navegação ---------- */
 function telas() {
-  const t = [['inicio', 'Início']];
+  const t = pode.agenda() ? [['inicio', 'Início']] : [];
   if (pode.financeiro()) t.push(['painel', 'Painel']);
   t.push(['entradas', 'Entradas'], ['saidas', 'Saídas']);
   if (pode.financeiro()) t.push(['demo', 'Demonstrativo']);
-  t.push(['pacientes', 'Pacientes'], ['ajustes', pode.editar() ? 'Ajustes' : 'Mais']);
+  t.push(['pacientes', 'Pacientes'], ['ajustes', (pode.cadastros() || pode.admin()) ? 'Ajustes' : 'Mais']);
   return t;
 }
 const ICONE_NAV = { inicio: 'agenda', painel: 'painel' };
@@ -200,6 +273,12 @@ function ouvirMudancas() {
   ouvindo = db.channel('mudancas')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'entradas' }, () => { clearTimeout(t); t = setTimeout(() => { if (!$('#modal').classList.contains('hide')) return; render(); }, 700); })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'saidas' }, () => { clearTimeout(t); t = setTimeout(() => { if (!$('#modal').classList.contains('hide')) return; render(); }, 700); })
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'perfis', filter: `id=eq.${eu.id}` }, async () => {
+      const { data } = await db.from('perfis').select('*').eq('id', eu.id).maybeSingle(); if (!data) return;
+      eu.perfil = data; nivel = data.dono ? 'admin' : data.nivel; if (!nivel) return location.reload();
+      mostrarEu(); montarNav(); if (!telas().some(t => t[0] === S.view)) S.view = telas()[0][0];
+      document.querySelectorAll('.nav').forEach(b => b.classList.toggle('on', b.dataset.v === S.view));
+      if ($('#modal').classList.contains('hide')) render(); toast('Suas permissões foram atualizadas.'); })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'agendamentos' }, () => { clearTimeout(t); t = setTimeout(() => { if (!$('#modal').classList.contains('hide') || S.view !== 'inicio') return; render(); }, 700); })
     .subscribe();
 }
@@ -346,7 +425,7 @@ function menuEu(el) {
   m.innerHTML = `<div class="eu-h">${avatar(nome, nivel, 'lg')}<div style="min-width:0"><b>${esc(nome)}</b><small>${esc(eu.email || '')}</small><span class="nivel-tag" style="--c:${NIVEL_COR[nivel]}">${NIVEIS[nivel]}${eu.perfil.dono ? ' · dono do sistema' : ''}</span></div></div>
     <button class="mi" data-mi="tema">${claro ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>Modo escuro' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>Modo claro'}</button>
     <button class="mi" data-mi="senha">${I.chave}Trocar senha</button>
-    <button class="mi" data-mi="ajustes">${I.ajustes}${pode.editar() ? 'Ajustes' : 'Mais opções'}</button>
+    <button class="mi" data-mi="ajustes">${I.ajustes}${(pode.cadastros() || pode.admin()) ? 'Ajustes' : 'Mais opções'}</button>
     <button class="mi sair" data-mi="sair">${I.sair}Sair</button>
     <div class="credito" style="padding:8px 0 2px">Created by A.F. de Souza · versão ${VERSAO_APP}</div>`;
   m.classList.remove('hide');
@@ -436,7 +515,8 @@ async function telaLancamentos(tab) {
   const [{ data, error }, res] = await Promise.all([q, resumo().catch(() => [])]); if (error) throw error;
   const ant = res.find(x => x.ym === somaMes(S.mes, -1)), atualRes = res.find(x => x.ym === S.mes);
   $('#xls').onclick = () => exportarMes(tab, data);
-  const grupos = ent ? [['tipo', 'Tipo', r => r.tipo], ['forma', 'Forma', r => r.forma || 'Não informada']] : [['categoria', 'Categoria', r => r.categoria], ['forma', 'Forma', r => r.forma || 'Não informada']];
+  const atendDe = r => r.tipo !== 'Odontológico' ? r.tipo : r.atendimento ? atendTxt(r.atendimento, r.convenio) : 'Não informado';
+  const grupos = ent ? [['tipo', 'Tipo', r => r.tipo], ['atend', 'Atendimento', atendDe], ['forma', 'Forma', r => r.forma || 'Não informada']] : [['categoria', 'Categoria', r => r.categoria], ['forma', 'Forma', r => r.forma || 'Não informada']];
   const nomeDe = r => ent ? (r.pacientes?.nome || r.pessoa || r.tipo) : (r.credor || r.descricao || r.categoria);
   const desenhar = () => {
     const F = S.fil[tab], b = norm(S.busca);
@@ -465,21 +545,22 @@ async function telaLancamentos(tab) {
     const chips = grupos.map(([k2, rot, f]) => { const vs = somarPor(data, f).sort((a, b) => b.qtd - a.qtd); return vs.length > 1 || F[k2] ? `<div class="chips"><span class="rot">${rot}</span>${vs.map(v => `<button class="chip ${F[k2] === v.nome ? 'on' : ''}" data-fk="${k2}" data-fv="${esc(v.nome)}">${esc(v.nome)} <em>${v.qtd}</em></button>`).join('')}</div>` : ''; }).join('<span class="sep"></span>');
     const limpar = filtrado && (Object.keys(F).some(x => x !== '_mes' && F[x]) || S.busca) ? `<button class="chip on" id="limpa" style="--c:var(--bad)">${F.dia ? 'Dia ' + dCurto(F.dia) + ' · ' : ''}Limpar filtros ${I.x.replace('<svg', '<svg class="x"')}</button>` : '';
     const graf = `<div class="dash">
-      <div class="card pad c5"><div class="cardh"><h3>${ent ? 'Recebido' : 'Pago'} por dia</h3><span class="sub">toque num dia para filtrar</span></div>${barras({ rotulos: porDia.map((_, i) => String(i + 1)), titulos: porDia.map((_, i) => `${i + 1} de ${MESES[+S.mes.slice(5) - 1]} · ${DSEM[new Date(+S.mes.slice(0, 4), +S.mes.slice(5) - 1, i + 1).getDay()]}`), series: [{ nome: ent ? 'Recebido' : 'Pago', cor, valores: porDia }], atual: diaSel, alt: 250, clique: 1, W: 470 })}</div>
-      <div class="card pad c4"><div class="cardh"><h3>${ent ? 'Por forma de pagamento' : 'Por categoria'}</h3></div>${rosca(somarPor(rows, ent ? r => r.forma || 'Não informada' : r => r.categoria), ent ? 'Recebido' : 'Pago')}</div>
-      <div class="card pad c3"><div class="cardh"><h3>${ent ? 'Por procedimento' : 'Principais credores'}</h3></div>${barrasH(somarPor(rows, ent ? r => r.descricao || r.tipo : r => r.credor || r.descricao || r.categoria), cor)}</div></div>`;
+      <div class="card pad ${ent ? 'c6' : 'c5'}"><div class="cardh"><h3>${ent ? 'Recebido' : 'Pago'} por dia</h3><span class="sub">toque num dia para filtrar</span></div>${barras({ rotulos: porDia.map((_, i) => String(i + 1)), titulos: porDia.map((_, i) => `${i + 1} de ${MESES[+S.mes.slice(5) - 1]} · ${DSEM[new Date(+S.mes.slice(0, 4), +S.mes.slice(5) - 1, i + 1).getDay()]}`), series: [{ nome: ent ? 'Recebido' : 'Pago', cor, valores: porDia }], atual: diaSel, alt: 250, clique: 1, W: 470 })}</div>
+      <div class="card pad ${ent ? 'c6' : 'c4'}"><div class="cardh"><h3>${ent ? 'Por forma de pagamento' : 'Por categoria'}</h3></div>${rosca(somarPor(rows, ent ? r => r.forma || 'Não informada' : r => r.categoria), ent ? 'Recebido' : 'Pago')}</div>
+      ${ent ? `</div><div class="dash"><div class="card pad c6"><div class="cardh"><h3>Por atendimento</h3><span class="sub">particular e convênios</span></div>${rosca(somarPor(rows, atendDe), 'Recebido')}</div>` : ''}
+      <div class="card pad ${ent ? 'c6' : 'c3'}"><div class="cardh"><h3>${ent ? 'Por procedimento' : 'Principais credores'}</h3></div>${barrasH(somarPor(rows, ent ? r => r.descricao || r.tipo : r => r.credor || r.descricao || r.categoria), cor)}</div></div>`;
     let lista;
     if (!rows.length) lista = `<div class="card"><div class="empty">Nenhum${ent ? 'a entrada' : 'a saída'} em ${mesNome(S.mes)}${filtrado ? ' com esses filtros' : ''}.</div></div>`;
     else if ((S.vis[tab] || 'cards') === 'tabela') {
-      lista = `<div class="card tbl-wrap"><table class="t"><thead><tr>${ent ? '<th class="l">Data</th><th class="l">Tipo</th><th class="l">Paciente / pessoa</th><th class="l">Procedimento / descrição</th><th class="l">Forma</th><th>Valor</th><th class="l">Observação</th>' : '<th class="l">Data</th><th class="l">Conta em</th><th class="l">Categoria</th><th class="l">Credor</th><th class="l">Descrição</th><th class="l">Forma</th><th class="l">Parcelas</th><th>Valor</th>'}</tr></thead><tbody>
-        ${rows.map(r => ent ? `<tr data-id="${r.id}"><td class="l">${dBR(r.data)}</td><td class="l">${esc(r.tipo)}</td><td class="l">${esc(r.pacientes?.nome || r.pessoa || '')}</td><td class="l wrap">${esc(r.descricao || '')}</td><td class="l">${esc(r.forma || '')}</td><td>${R(r.valor)}</td><td class="l wrap">${esc(r.obs || '')}</td></tr>`
+      lista = `<div class="card tbl-wrap"><table class="t"><thead><tr>${ent ? '<th class="l">Data</th><th class="l">Tipo</th><th class="l">Atendimento</th><th class="l">Paciente / pessoa</th><th class="l">Procedimento / descrição</th><th class="l">Forma</th><th>Valor</th><th class="l">Observação</th>' : '<th class="l">Data</th><th class="l">Conta em</th><th class="l">Categoria</th><th class="l">Credor</th><th class="l">Descrição</th><th class="l">Forma</th><th class="l">Parcelas</th><th>Valor</th>'}</tr></thead><tbody>
+        ${rows.map(r => ent ? `<tr data-id="${r.id}"><td class="l">${dBR(r.data)}</td><td class="l">${esc(r.tipo)}</td><td class="l">${esc(r.tipo === 'Odontológico' ? atendTxt(r.atendimento, r.convenio) : '')}</td><td class="l">${esc(r.pacientes?.nome || r.pessoa || '')}</td><td class="l wrap">${esc(r.descricao || '')}</td><td class="l">${esc(r.forma || '')}</td><td>${R(r.valor)}</td><td class="l wrap">${esc(r.obs || '')}</td></tr>`
         : `<tr data-id="${r.id}"><td class="l">${dBR(r.data)}</td><td class="l" style="text-transform:capitalize">${mesCurto(r.competencia.slice(0, 7))}/${r.competencia.slice(2, 4)}</td><td class="l">${esc(r.categoria)}</td><td class="l">${esc(r.credor || '')}</td><td class="l wrap">${esc(r.descricao || '')}</td><td class="l">${esc(r.forma || '')}</td><td class="l">${esc(r.parcelas || '')}</td><td>${R(r.valor)}</td></tr>`).join('')}
-        <tr class="tot"><td class="l" colspan="${ent ? 5 : 7}">${n} ${n === 1 ? 'lançamento' : 'lançamentos'}</td><td>${R(tot)}</td>${ent ? '<td></td>' : ''}</tr></tbody></table></div>`;
+        <tr class="tot"><td class="l" colspan="${ent ? 6 : 7}">${n} ${n === 1 ? 'lançamento' : 'lançamentos'}</td><td>${R(tot)}</td>${ent ? '<td></td>' : ''}</tr></tbody></table></div>`;
     } else {
       const dias = {}; rows.forEach(r => (dias[r.data] = dias[r.data] || []).push(r));
       lista = Object.keys(dias).sort().reverse().map(d => { const it = dias[d], t = it.reduce((s, r) => s + N(r.valor), 0), dd = dataDe(d);
         return `<div class="dia-g"><div class="dia-h"><b>${DSEM[dd.getDay()]}, ${dd.getDate()} de ${MESES[dd.getMonth()]}${d.slice(0, 4) !== S.mes.slice(0, 4) ? ' de ' + d.slice(0, 4) : ''}</b><span>${it.length} ${it.length === 1 ? 'lançamento' : 'lançamentos'} · <strong>${R(t)}</strong></span></div><div class="lcs">
-        ${it.map(r => ent ? `<button class="lc" data-id="${r.id}" style="--c:var(--s-ent)"><span class="ib" style="--c:var(--s-ent)">${esc(iniciais(nomeDe(r)))}</span><span style="min-width:0"><div class="t">${esc(nomeDe(r))}</div><div class="s">${esc(r.descricao || '—')}${r.tipo !== 'Odontológico' ? ` <span class="tag ${r.tipo === 'Venda' ? 'acc' : 'gray'}">${esc(r.tipo)}</span>` : ''}</div></span><span class="v">${R(r.valor)}<small>${esc(r.forma || '')}</small></span></button>`
+        ${it.map(r => ent ? `<button class="lc" data-id="${r.id}" style="--c:var(--s-ent)"><span class="ib" style="--c:var(--s-ent)">${esc(iniciais(nomeDe(r)))}</span><span style="min-width:0"><div class="t">${esc(nomeDe(r))}</div><div class="s">${esc(r.descricao || '—')}${r.tipo !== 'Odontológico' ? ` <span class="tag ${r.tipo === 'Venda' ? 'acc' : 'gray'}">${esc(r.tipo)}</span>` : r.atendimento === 'convenio' ? ` <span class="tag">${esc(convNome(r.convenio))}</span>` : ''}</div></span><span class="v">${R(r.valor)}<small>${esc(r.forma || '')}</small></span></button>`
           : `<button class="lc" data-id="${r.id}" style="--c:var(--s-sai)"><span class="ib" style="--c:var(--s-sai)">${esc(iniciais(r.categoria))}</span><span style="min-width:0"><div class="t">${esc(nomeDe(r))}</div><div class="s">${esc(r.categoria)}${r.credor && r.descricao ? ' · ' + esc(r.descricao) : ''}${r.data.slice(0, 7) !== S.mes ? ` <span class="tag warn">pago em ${dBR(r.data)}</span>` : ''}</div></span><span class="v">${R(r.valor)}<small>${esc(r.forma || '')}${r.parcelas && r.parcelas !== 'À vista' ? ' · ' + esc(r.parcelas) : ''}</small></span></button>`).join('')}</div></div>`; }).join('');
     }
     $('#corpo').innerHTML = `<div class="dash kp">${k.map(x => `<div class="c3">${x}</div>`).join('')}</div>${graf}
@@ -540,16 +621,16 @@ async function telaDemo() {
 /* ---------- ajustes em 4 grupos ---------- */
 function gruposAjustes() {
   const g = [
-    { n: 'Agenda', ic: I.agenda, itens: [['horarios', 'Horários de atendimento', 'Dias e horários em que a Dra. atende, almoço, funcionamento da clínica e duração padrão da consulta.'], ['cores', 'Cores da agenda', 'Cor de cada situação da consulta e dos horários bloqueados.']] },
-    { n: 'Financeiro', ic: I.cofre, itens: [['procedimentos', 'Procedimentos', 'Valor e duração sugeridos ao lançar uma entrada e ao marcar uma consulta.'], ['categorias', 'Categorias', 'Categorias das saídas e tipos de entrada.'], ['formas', 'Formas de pagamento', 'Toque numa forma para ativar ou desativar.']] },
+    { n: 'Agenda', ic: I.agenda, itens: [['horarios', 'Horários de atendimento', 'Dias e horários em que a Dra. atende, almoço, funcionamento da clínica e duração padrão da consulta.'], ['cores', 'Cores da agenda', 'Cor de cada situação da consulta e dos horários bloqueados.'], ['feriados', 'Feriados', 'Feriados nacionais, pontos facultativos e feriados de Morrinhos que aparecem na agenda.']] },
+    { n: 'Financeiro', ic: I.cofre, itens: [['procedimentos', 'Procedimentos', 'Valor no Particular e em cada convênio, e duração na agenda.'], ['convenios', 'Convênios', 'Convênios aceitos no atendimento (Uniodonto e outros).'], ['categorias', 'Categorias', 'Categorias das saídas e tipos de entrada.'], ['formas', 'Formas de pagamento', 'Toque numa forma para ativar ou desativar.']] },
     { n: 'Equipe e acessos', ic: I.pacientes, itens: [] },
     { n: 'Sistema', ic: I.ajustes, itens: [] }];
-  if (pode.editar() || nivel === 'consulta') g[1].itens.push(['fixas', 'Despesas fixas', 'Contas que se repetem todo mês, lançadas com um toque.']);
+  if (pode.cadastros() || pode.financeiro()) g[1].itens.push(['fixas', 'Despesas fixas', 'Contas que se repetem todo mês, lançadas com um toque.']);
   if (pode.financeiro()) g[1].itens.push(['divisao', 'Divisão e caixa', `Retirada da profissional (${pct()}%), caixa do consultório (${100 - pct()}%) e saldo inicial do caixa.`]);
   if (pode.admin()) g[2].itens.push(['pessoas', 'Pessoas e acessos', 'Quem pode entrar no Oralis e com qual nível.']);
-  g[2].itens.push(['niveis', 'O que cada nível pode', 'Resumo das permissões de Administrador, Dentista, Operador e Consulta.']);
+  g[2].itens.push(['niveis', 'O que cada nível pode', eu.perfil.dono ? 'Permissões de cada nível e exceções para cada pessoa.' : 'Resumo das permissões de Administrador, Dentista, Operador e Consulta.']);
   if (pode.admin()) g[3].itens.push(['consultorio', 'Consultório', 'Nome do consultório e limite de pessoas com acesso.']);
-  if (pode.editar()) g[3].itens.push(['historico', 'Histórico', 'Quem incluiu, alterou ou excluiu cada coisa, e quando.']);
+  if (pode.historico()) g[3].itens.push(['historico', 'Histórico', 'Quem incluiu, alterou ou excluiu cada coisa, e quando.']);
   g[3].itens.push(['sobre', 'Sobre o Oralis', 'Versão e créditos.']);
   return g.filter(x => x.itens.length);
 }
@@ -557,18 +638,18 @@ async function telaAjustes() {
   const gs = gruposAjustes(), todos = gs.flatMap(g => g.itens);
   if (!todos.find(a => a[0] === S.aba)) S.aba = (pode.admin() && S.abaPend ? 'pessoas' : todos[0][0]);
   const at = todos.find(a => a[0] === S.aba);
-  $('#main').innerHTML = cabecalho(pode.editar() ? 'Ajustes' : 'Mais') + `<div class="aj-lay">
+  $('#main').innerHTML = cabecalho((pode.cadastros() || pode.admin()) ? 'Ajustes' : 'Mais') + `<div class="aj-lay">
     <nav class="card aj-nav">${gs.map(g => `<div class="aj-g"><div>${g.ic}${g.n}</div>${g.itens.map(([k, n]) => `<button class="aj-i ${k === S.aba ? 'on' : ''}" data-aba="${k}"><span>${n}</span>${k === 'pessoas' && S.abaPend ? `<span class="tag warn">${S.abaPend}</span>` : ''}</button>`).join('')}</div>`).join('')}</nav>
     <section><select class="aj-sel" id="ajSel">${gs.map(g => `<optgroup label="${g.n}">${g.itens.map(([k, n]) => `<option value="${k}" ${k === S.aba ? 'selected' : ''}>${n}</option>`).join('')}</optgroup>`).join('')}</select>
       <h2 class="aj-tit">${at[1]}</h2><p class="aj-desc">${at[2]}</p><div id="aba"><div class="card"><div class="empty">Carregando…</div></div></div></section></div>`;
   document.querySelectorAll('[data-aba]').forEach(b => b.onclick = () => { S.aba = b.dataset.aba; render(); });
   $('#ajSel').onchange = e => { S.aba = e.target.value; render(); };
-  await ({ horarios: abaHorarios, cores: abaCores, procedimentos: abaProcs, categorias: abaCats, formas: abaFormas, fixas: abaFixas, divisao: abaDivisao, pessoas: abaPessoas, niveis: abaNiveis, consultorio: abaConsultorio, historico: abaHistorico, sobre: abaSobre }[S.aba])();
+  await ({ horarios: abaHorarios, cores: abaCores, procedimentos: abaProcs, convenios: abaConvenios, feriados: abaFeriados, categorias: abaCats, formas: abaFormas, fixas: abaFixas, divisao: abaDivisao, pessoas: abaPessoas, niveis: abaNiveis, consultorio: abaConsultorio, historico: abaHistorico, sobre: abaSobre }[S.aba])();
 }
 function abaCores() {
-  const ed = pode.editar();
+  const ed = pode.cadastros();
   $('#aba').innerHTML = `<div class="card form-card">${Object.entries(NOMES_COR).map(([k, n]) => `<label class="cor-l"><input type="color" data-cor="${k}" value="${corSit(k)}" ${ed ? '' : 'disabled'}><span>${n}</span><em class="ag-ev-ex${k === 'bloqueio' ? ' bl' : ''}" style="--c:${corSit(k)}">${k === 'bloqueio' ? '12:00 Folga' : '08:00 Paciente'}</em></label>`).join('')}
-    ${ed ? '<div class="pill-row"><button class="btn pri" id="corSalvar">Salvar cores</button><button class="btn" id="corPadrao">Restaurar padrão</button></div>' : '<div class="note">Só Administrador e Dentista podem mudar as cores.</div>'}</div>`;
+    ${ed ? '<div class="pill-row"><button class="btn pri" id="corSalvar">Salvar cores</button><button class="btn" id="corPadrao">Restaurar padrão</button></div>' : '<div class="note">Seu acesso não permite mudar as cores.</div>'}</div>`;
   document.querySelectorAll('[data-cor]').forEach(i => i.oninput = () => i.closest('label').querySelector('em').style.setProperty('--c', i.value));
   $('#corPadrao') && ($('#corPadrao').onclick = () => document.querySelectorAll('[data-cor]').forEach(i => { i.value = CORES_PADRAO[i.dataset.cor]; i.dispatchEvent(new Event('input')); }));
   $('#corSalvar') && ($('#corSalvar').onclick = async () => { const v = {}; document.querySelectorAll('[data-cor]').forEach(i => v[i.dataset.cor] = i.value); const { error } = await db.from('config').update({ valor: v }).eq('chave', 'agenda_cores'); if (error) return erro(error); S.cfg.agenda_cores = v; toast('Cores salvas.'); });
@@ -596,12 +677,29 @@ function abaSobre() {
   $('#aba').innerHTML = `<div class="card form-card" style="justify-items:start"><div style="display:flex;gap:16px;align-items:center"><img src="icone.png" alt="" style="width:72px;border-radius:18px"><div><h3 style="font-size:22px">Oralis</h3><div class="note">Agenda e financeiro do ${esc(S.cfg.consultorio || 'consultório')}</div></div></div>
     <div class="note">Versão ${VERSAO_APP}. O app se atualiza sozinho quando sai uma versão nova.</div><div class="credito" style="text-align:left">Created by A.F. de Souza</div></div>`;
 }
-const PERMS = [['Ver a agenda', 1, 1, 1, 1], ['Marcar, remarcar e mudar a situação das consultas', 1, 1, 1, 0], ['Excluir consultas', 1, 1, 0, 0], ['Lançar entradas, saídas e pacientes', 1, 1, 1, 0], ['Alterar ou excluir lançamentos', 1, 1, 0, 0], ['Ver Painel e Demonstrativo', 1, 1, 0, 1], ['Mudar horários, cores e cadastros (procedimentos, categorias…)', 1, 1, 0, 0], ['Ver o Histórico', 1, 1, 0, 0], ['Liberar pessoas e mudar configurações', 1, 0, 0, 0]];
-const DESC_NIVEL = { admin: 'Tudo, inclusive liberar pessoas e mudar as configurações.', gerente: 'Tudo, menos liberar pessoas e mudar as configurações. Pode mudar horários e cores da agenda.', operador: 'Marca consultas e lança entradas, saídas e pacientes. Não altera nem exclui lançamentos e não vê Painel nem Demonstrativo.', consulta: 'Vê tudo, inclusive a agenda, e não altera nada.' };
-function abaNiveis() {
+const DESC_NIVEL = { admin: 'Tudo, inclusive liberar pessoas e mudar as configurações.', gerente: 'Tudo, menos liberar pessoas e mudar as configurações. Pode mudar horários, cores e feriados da agenda.', operador: 'Marca consultas e lança entradas, saídas e pacientes. Não altera nem exclui lançamentos e não vê Painel nem Demonstrativo.', consulta: 'Vê tudo, inclusive a agenda, e não altera nada.' };
+async function abaNiveis() {
+  const dono = !!eu.perfil.dono;
+  let pessoas = [];
+  if (dono) { const { data, error } = await db.from('perfis').select('*').order('nome'); if (error) throw error; pessoas = data.filter(p => p.nivel && !p.dono); }
+  const excecoes = p => PERM_ITENS.filter(([k]) => typeof (p.permissoes || {})[k] === 'boolean' && p.permissoes[k] !== PERM_PADRAO[k].includes(p.nivel)).length;
   $('#aba').innerHTML = `<div class="niveis">${Object.entries(NIVEIS).map(([k, n]) => `<div class="card nv" style="--c:${NIVEL_COR[k]}"><div style="display:flex;gap:10px;align-items:center">${avatar(n, k, 'sm')}<b>${n}</b></div><p>${DESC_NIVEL[k]}</p></div>`).join('')}</div>
-    <h3 class="sec">Permissões em detalhe</h3><div class="card tbl-wrap"><table class="t matriz"><thead><tr><th>O que</th>${Object.values(NIVEIS).map(n => `<th>${n}</th>`).join('')}</tr></thead><tbody>${PERMS.map(([o, ...v]) => `<tr><td>${o}</td>${v.map(x => `<td>${x ? '<span class="sim">✓</span>' : '<span class="nao">—</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    <h3 class="sec">Permissões de cada nível</h3><div class="card tbl-wrap"><table class="t matriz"><thead><tr><th>O que</th>${Object.values(NIVEIS).map(n => `<th>${n}</th>`).join('')}</tr></thead><tbody>${PERM_ITENS.map(([k, o]) => `<tr><td>${o}</td>${Object.keys(NIVEIS).map(nv => `<td>${PERM_PADRAO[k].includes(nv) ? '<span class="sim">✓</span>' : '<span class="nao">—</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    ${dono ? `<h3 class="sec">Permissões de cada pessoa</h3>
+      <p class="note" style="margin:-4px 0 12px">Cada pessoa começa com as permissões do nível dela. Toque em "Ajustar" para liberar ou tirar algo só daquela pessoa. A regra vale também no banco de dados, não só na tela. Só você, dono do sistema, vê e muda esta parte.</p>
+      <div class="pps">${pessoas.map(p => { const n = excecoes(p); return `<div class="pp"><div class="ph">${avatar(p.nome || p.email, p.nivel)}<div><b>${esc(p.nome || '(sem nome)')}</b><small>${NIVEIS[p.nivel]}${n ? ` · <span style="color:var(--warn)">${n} ${n === 1 ? 'exceção' : 'exceções'}</span>` : ' · padrão do nível'}</small></div></div><div class="pa"><button class="btn sm" data-perm="${p.id}">Ajustar</button></div></div>`; }).join('') || '<div class="card"><div class="empty">Nenhuma outra pessoa com acesso.</div></div>'}</div>` : ''}
     <p class="note" style="margin-top:12px">Novas pessoas se cadastram pela tela de entrada do Oralis e ficam aguardando até o Administrador liberar em Equipe e acessos → Pessoas e acessos.</p>`;
+  document.querySelectorAll('[data-perm]').forEach(b => b.onclick = () => {
+    const p = pessoas.find(x => x.id === b.dataset.perm);
+    const linha = ([k, o]) => { const pad = PERM_PADRAO[k].includes(p.nivel), ef = permDe(p, k); return `<label class="perm-l${ef !== pad ? ' exc' : ''}"><input type="checkbox" data-pk="${k}" ${ef ? 'checked' : ''}><span>${o}</span><em>${pad ? 'padrão: sim' : 'padrão: não'}</em></label>`; };
+    abrirModal(`Permissões de ${esc(p.nome || p.email)}`, `<div class="note">Nível: <b>${NIVEIS[p.nivel]}</b>. Os itens marcados em laranja são diferentes do padrão do nível.</div><div class="perm-lista">${PERM_ITENS.map(linha).join('')}</div>
+      <div class="note">Se o nível da pessoa mudar depois, as exceções marcadas aqui continuam valendo.</div>`,
+      [{ t: 'Salvar', c: 'pri', f: async () => {
+        const perm = {}; document.querySelectorAll('[data-pk]').forEach(c => { if (c.checked !== PERM_PADRAO[c.dataset.pk].includes(p.nivel)) perm[c.dataset.pk] = c.checked; });
+        const { error } = await db.from('perfis').update({ permissoes: perm }).eq('id', p.id); if (error) throw error; fecharModal(); toast('Permissões salvas. Valem na hora, no aparelho da pessoa.'); abaNiveis(); } }],
+      [{ t: 'Voltar ao padrão do nível', f: async () => { const { error } = await db.from('perfis').update({ permissoes: {} }).eq('id', p.id); if (error) throw error; fecharModal(); toast('Permissões de volta ao padrão.'); abaNiveis(); } }]);
+    document.querySelectorAll('[data-pk]').forEach(c => c.onchange = () => c.closest('label').classList.toggle('exc', c.checked !== PERM_PADRAO[c.dataset.pk].includes(p.nivel)));
+  });
 }
 async function abaPessoas() {
   const { data, error } = await db.from('perfis').select('*').order('criado_em'); if (error) throw error;
@@ -651,9 +749,9 @@ const opts = (lista, sel, vazio) => (vazio !== undefined ? `<option value="">${v
 
 /* ---------- entrada ---------- */
 function formEntrada(r, pre) {
-  const novo = !r?.id, ro = !novo && !pode.editar();
+  const novo = !r?.id, ro = !novo && !pode.alterar();
   if (novo) S.posEntrada = pre?.depois || null;
-  if (novo) r = Object.assign({ data: hoje(), tipo: 'Odontológico', forma: 'Pix' }, r || {}, pre || {});
+  if (novo) r = Object.assign({ data: hoje(), tipo: 'Odontológico', forma: 'Pix', atendimento: 'particular' }, r || {}, pre || {});
   const nomeAtual = r.pacientes?.nome || r.pessoa || '';
   const tipos = S.cats.filter(c => c.tipo === 'entrada' && (c.ativo || c.nome === r.tipo)).map(c => c.nome);
   const formas = S.formas.filter(f => f.ativo || f.nome === r.forma).map(f => f.nome);
@@ -665,24 +763,30 @@ function formEntrada(r, pre) {
     <datalist id="dlPac">${S.pacs.filter(p => p.ativo).map(p => `<option value="${esc(p.nome)}">`).join('')}</datalist>
     <label class="f">Procedimento / descrição<input id="eDesc" list="dlProc" autocomplete="off" value="${esc(r.descricao || '')}" ${ro ? 'disabled' : ''}></label>
     <datalist id="dlProc">${S.procs.filter(p => p.ativo).map(p => `<option value="${esc(p.nome)}">${p.valor_padrao ? R(p.valor_padrao) : ''}</option>`).join('')}</datalist>
+    <div id="eAtW">${camposAtend('e', r.atendimento, r.convenio, ro ? 'disabled' : '', false)}</div>
     <label class="f">Forma de pagamento<select id="eForma" ${ro ? 'disabled' : ''}>${opts(formas, r.forma, '—')}</select></label>
     <label class="f">Observação<input id="eObs" value="${esc(r.obs || '')}" ${ro ? 'disabled' : ''}></label>
     ${!novo ? `<div class="note">Lançado em ${new Date(r.criado_em).toLocaleString('pt-BR')}${r.atualizado_em && r.atualizado_em !== r.criado_em ? ' · alterado em ' + new Date(r.atualizado_em).toLocaleString('pt-BR') : ''}</div>` : ''}
-    ${ro ? '<div class="note warn">Somente Administrador e Dentista podem alterar ou excluir lançamentos.</div>' : ''}`;
+    ${ro ? '<div class="note warn">Seu acesso não permite alterar ou excluir lançamentos.</div>' : ''}`;
   const botoes = ro ? [] : [{ t: novo ? 'Lançar entrada' : 'Salvar', c: 'pri', f: () => salvarEntrada(r, novo, false) }];
   if (novo && !ro) botoes.unshift({ t: 'Lançar e fazer outra', f: () => salvarEntrada(r, novo, true) });
-  abrirModal(novo ? 'Nova entrada' : 'Entrada', corpo, botoes, !novo && pode.editar() ? [{ t: 'Excluir', c: 'danger', f: () => excluir('entradas', r.id, 'esta entrada') }] : []);
+  abrirModal(novo ? 'Nova entrada' : 'Entrada', corpo, botoes, !novo && pode.alterar() ? [{ t: 'Excluir', c: 'danger', f: () => excluir('entradas', r.id, 'esta entrada') }] : []);
   let tipo = r.tipo;
   const atualizaPessoa = () => {
     const pac = tipo === 'Odontológico';
     $('#lPessoa').textContent = pac ? 'Paciente' : (tipo === 'Venda' ? 'Comprador' : 'Recebido de');
     $('#ePessoa').setAttribute('list', pac ? 'dlPac' : '');
+    $('#eAtW').style.display = pac ? '' : 'none';
     const v = $('#ePessoa').value.trim();
     $('#hPessoa').textContent = pac && v && !acharPaciente(v) ? 'Paciente novo: será cadastrado ao salvar.' : '';
   };
   document.querySelectorAll('#tipoSeg button').forEach(b => b.onclick = () => { tipo = b.dataset.t; document.querySelectorAll('#tipoSeg button').forEach(x => x.classList.toggle('on', x === b)); atualizaPessoa(); });
   $('#ePessoa').oninput = atualizaPessoa; atualizaPessoa();
-  $('#eDesc').onchange = () => { const p = S.procs.find(x => norm(x.nome) === norm($('#eDesc').value)); if (p?.valor_padrao && !$('#eValor').value) $('#eValor').value = fmtValorInput(p.valor_padrao); };
+  // valor sugerido conforme procedimento e atendimento (Particular ou convênio); só troca o que o próprio app sugeriu
+  let sugerido = novo && r.valor != null ? fmtValorInput(r.valor) : null;
+  const sugerir = () => { const { atendimento: at, convenio: cv } = lerAtend('e'); const v = precoProc($('#eDesc').value, at || 'particular', cv);
+    if (v != null && v > 0 && (!$('#eValor').value || $('#eValor').value === sugerido)) { sugerido = fmtValorInput(v); $('#eValor').value = sugerido; } };
+  $('#eDesc').onchange = sugerir; ligarAtend('e', sugerir);
   formEntrada.tipo = () => tipo;
 }
 const acharPaciente = nome => S.pacs.find(p => norm(p.nome) === norm(nome));
@@ -691,25 +795,28 @@ async function salvarEntrada(r, novo, outra) {
   if (!data) return toast('Informe a data.', true);
   if (!(valor > 0)) return toast('Informe um valor maior que zero.', true);
   if (tipo === 'Odontológico' && !nome) return toast('Informe o paciente.', true);
+  const at = tipo === 'Odontológico' ? lerAtend('e') : { atendimento: null, convenio: null };
+  if (tipo === 'Odontológico' && !at.atendimento && (novo || r.atendimento)) return toast('Escolha o atendimento: Particular ou Convênio.', true);
+  if (at.atendimento === 'convenio' && !at.convenio) return toast('Escolha o convênio.', true);
   let paciente = null, pessoa = null;
   if (tipo === 'Odontológico') {
     let p = acharPaciente(nome);
     if (!p) { const { data: np, error } = await db.from('pacientes').insert({ nome }).select('id,nome,ativo').single(); if (error) throw error; p = np; S.pacs.push(p); S.pacs.sort((a, b) => a.nome.localeCompare(b.nome)); }
     paciente = p.id;
   } else pessoa = nome || null;
-  const row = { data, tipo, paciente, pessoa, valor, descricao: $('#eDesc').value.trim() || null, forma: $('#eForma').value || null, obs: $('#eObs').value.trim() || null };
+  const row = { data, tipo, paciente, pessoa, valor, descricao: $('#eDesc').value.trim() || null, forma: $('#eForma').value || null, obs: $('#eObs').value.trim() || null, atendimento: at.atendimento, convenio: at.convenio };
   if (!novo && data.slice(0, 7) !== (r.data || '').slice(0, 7)) row.competencia = data.slice(0, 7) + '-01';
   const q = novo ? db.from('entradas').insert(row).select('id').single() : db.from('entradas').update(row).eq('id', r.id);
   const { data: salvo, error } = await q; if (error) throw error;
   toast(novo ? 'Entrada lançada.' : 'Entrada salva.');
   if (novo && S.posEntrada) { const f = S.posEntrada; S.posEntrada = null; try { await f(salvo.id); } catch (e) { erro(e); } if (!outra) { fecharModal(); if (S.view === 'inicio') render(); return; } }
-  if (outra) { formEntrada({ data, tipo, forma: row.forma }); } else fecharModal();
+  if (outra) { formEntrada({ data, tipo, forma: row.forma, atendimento: row.atendimento || 'particular', convenio: row.convenio }); } else fecharModal();
   if (['entradas', 'painel'].includes(S.view)) { if (data.slice(0, 7) !== S.mes && S.view === 'entradas') S.mes = data.slice(0, 7); render(); }
 }
 
 /* ---------- saída ---------- */
 function formSaida(r) {
-  const novo = !r?.id, ro = !novo && !pode.editar();
+  const novo = !r?.id, ro = !novo && !pode.alterar();
   if (novo) r = Object.assign({ data: hoje(), forma: 'Pix', parcelas: 'À vista' }, r || {});
   const comp = (r.competencia || r.data).slice(0, 7);
   const cats = S.cats.filter(c => c.tipo === 'saida' && (c.ativo || c.nome === r.categoria)).map(c => c.nome);
@@ -727,10 +834,10 @@ function formSaida(r) {
     <datalist id="dlParc"><option value="À vista">${[2, 3, 4, 5, 6, 10, 12].map(n => `<option value="${n}x">`).join('')}</datalist>
     <label class="f">Observação<input id="sObs" value="${esc(r.obs || '')}" ${ro ? 'disabled' : ''}></label>
     ${!novo ? `<div class="note">Lançado em ${new Date(r.criado_em).toLocaleString('pt-BR')}</div>` : ''}
-    ${ro ? '<div class="note warn">Somente Administrador e Dentista podem alterar ou excluir lançamentos.</div>' : ''}`;
+    ${ro ? '<div class="note warn">Seu acesso não permite alterar ou excluir lançamentos.</div>' : ''}`;
   const botoes = ro ? [] : [{ t: novo ? 'Lançar saída' : 'Salvar', c: 'acc', f: () => salvarSaida(r, novo, false) }];
   if (novo && !ro) botoes.unshift({ t: 'Lançar e fazer outra', f: () => salvarSaida(r, novo, true) });
-  abrirModal(novo ? 'Nova saída' : 'Saída', corpo, botoes, !novo && pode.editar() ? [{ t: 'Excluir', c: 'danger', f: () => excluir('saidas', r.id, 'esta saída') }] : []);
+  abrirModal(novo ? 'Nova saída' : 'Saída', corpo, botoes, !novo && pode.alterar() ? [{ t: 'Excluir', c: 'danger', f: () => excluir('saidas', r.id, 'esta saída') }] : []);
   let compMexido = !novo && comp !== r.data.slice(0, 7);
   $('#sComp').oninput = () => compMexido = true;
   $('#sData').onchange = () => { if (!compMexido && $('#sData').value) $('#sComp').value = $('#sData').value.slice(0, 7); };
@@ -777,7 +884,7 @@ async function telaPacientes() {
   $('#novoP') && ($('#novoP').onclick = () => fichaPaciente(null));
 }
 async function fichaPaciente(p) {
-  const novo = !p, ed = novo ? pode.lancar() : pode.editar();
+  const novo = !p, ed = novo ? pode.lancar() : pode.alterar();
   p = p || { ativo: true };
   let hist = [], agds = [];
   if (!novo) {
@@ -795,10 +902,10 @@ async function fichaPaciente(p) {
     <div class="grid g2"><label class="f">Bairro<input id="pBairro" value="${esc(p.bairro || '')}" ${dis}></label><label class="f">Cidade<input id="pCidade" value="${esc(p.cidade || '')}" ${dis}></label></div>
     <div class="grid g2"><label class="f">Nome do pai<input id="pPai" value="${esc(p.pai || '')}" ${dis}></label><label class="f">Nome da mãe<input id="pMae" value="${esc(p.mae || '')}" ${dis}></label></div>
     <label class="f">Observação<input id="pObs" value="${esc(p.obs || '')}" ${dis}></label>
-    ${!novo && pode.editar() ? `<label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="pAtivo" style="width:auto;min-height:0" ${p.ativo ? 'checked' : ''}> Ativo (aparece na lista ao lançar)</label>` : ''}
+    ${!novo && pode.alterar() ? `<label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="pAtivo" style="width:auto;min-height:0" ${p.ativo ? 'checked' : ''}> Ativo (aparece na lista ao lançar)</label>` : ''}
     ${!novo ? `<div><h3 style="font-size:16px;margin:6px 0">Lançamentos · ${R(hist.reduce((s, h) => s + N(h.valor), 0))}</h3>${hist.length ? `<div class="scroll" style="max-height:240px"><table class="t"><tbody>${hist.map(h => `<tr><td>${dBR(h.data)}</td><td style="text-align:left;white-space:normal">${esc(h.descricao || '')}</td><td>${R(h.valor)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="note">Nenhum lançamento.</div>'}</div>` : ''}
     ${!novo ? `<div><h3 style="font-size:16px;margin:6px 0">Próximas consultas</h3>${agds.length ? agds.map(g => `<div class="note">${dataLonga(g.data)} às ${hm(g.hora_ini)}${g.procedimento ? ' · ' + esc(g.procedimento) : ''} · ${SITU[g.situacao]}</div>`).join('') : '<div class="note">Nenhuma consulta marcada.</div>'}</div>` : ''}
-    <div class="pill-row">${pode.lancar() && !novo ? `<button class="btn" id="pAg">${I.agenda}Marcar consulta</button>` : ''}${pode.lancar() ? `<button class="btn" id="pLanc">${I.mais}Lançar entrada para este paciente</button>` : ''}</div>`,
+    <div class="pill-row">${pode.marcar() && !novo ? `<button class="btn" id="pAg">${I.agenda}Marcar consulta</button>` : ''}${pode.lancar() ? `<button class="btn" id="pLanc">${I.mais}Lançar entrada para este paciente</button>` : ''}</div>`,
     ed ? [{ t: 'Salvar', c: 'pri', f: async () => {
       const row = { nome: $('#pNome').value.trim(), telefone: $('#pTel').value.trim() || null, cpf: $('#pCpf').value.trim() || null, nascimento: $('#pNasc').value || null, responsavel: $('#pResp').value.trim() || null, obs: $('#pObs').value.trim() || null };
       for (const [k, id] of [['telefone2', 'pTel2'], ['cep', 'pCep'], ['rua', 'pRua'], ['numero', 'pNum'], ['bairro', 'pBairro'], ['cidade', 'pCidade'], ['pai', 'pPai'], ['mae', 'pMae']]) row[k] = $('#' + id).value.trim() || null;
@@ -808,7 +915,7 @@ async function fichaPaciente(p) {
       if (error) { if (/duplicate|unique/i.test(error.message)) return toast('Já existe um paciente com esse nome.', true); throw error; }
       await carregarPacientes(); toast('Paciente salvo.'); fecharModal(); if (S.view === 'pacientes') render();
     } }] : [],
-    !novo && pode.editar() && !hist.length ? [{ t: 'Excluir', c: 'danger', f: () => excluir('pacientes', p.id, 'este paciente') }] : []);
+    !novo && pode.alterar() && !hist.length ? [{ t: 'Excluir', c: 'danger', f: () => excluir('pacientes', p.id, 'este paciente') }] : []);
   $('#pAg') && ($('#pAg').onclick = () => formConsulta(null, { data: hoje(), hora_ini: '08:00', pacientes: { nome: p.nome } }));
   $('#pLanc') && ($('#pLanc').onclick = () => { if (novo && !$('#pNome').value.trim()) return toast('Informe o nome.', true); const nome = novo ? $('#pNome').value.trim() : p.nome; formEntrada(); $('#ePessoa').value = nome; $('#ePessoa').dispatchEvent(new Event('input')); });
 }
@@ -817,7 +924,7 @@ async function fichaPaciente(p) {
 /* ---------- Excel ---------- */
 async function precisaXLSX() { for (let i = 0; i < 30 && !window.XLSX; i++) await new Promise(r => setTimeout(r, 200)); if (!window.XLSX) throw new Error('Não foi possível carregar o gerador de Excel. Verifique a internet.'); }
 function baixarXLSX(abas, nome) { const wb = XLSX.utils.book_new(); abas.forEach(([n, linhas]) => { const ws = XLSX.utils.json_to_sheet(linhas); ws['!cols'] = Object.keys(linhas[0] || {}).map(k => ({ wch: Math.max(10, k.length + 2) })); XLSX.utils.book_append_sheet(wb, ws, n); }); XLSX.writeFile(wb, nome); }
-const linhaE = r => ({ Data: dBR(r.data), Tipo: r.tipo, 'Paciente/Pessoa': r.pacientes?.nome || r.pessoa || '', 'Descrição': r.descricao || '', 'Valor (R$)': N(r.valor), 'Forma de pagamento': r.forma || '', 'Observação': r.obs || '' });
+const linhaE = r => ({ Data: dBR(r.data), Tipo: r.tipo, Atendimento: r.tipo === 'Odontológico' ? atendTxt(r.atendimento, r.convenio) : '', 'Paciente/Pessoa': r.pacientes?.nome || r.pessoa || '', 'Descrição': r.descricao || '', 'Valor (R$)': N(r.valor), 'Forma de pagamento': r.forma || '', 'Observação': r.obs || '' });
 const linhaS = r => ({ 'Mês': mesNome(r.competencia.slice(0, 7)), Data: dBR(r.data), Categoria: r.categoria, Credor: r.credor || '', 'Descrição': r.descricao || '', 'Valor (R$)': N(r.valor), 'Forma de pagamento': r.forma || '', Parcelamento: r.parcelas || '', 'Observação': r.obs || '' });
 async function exportarMes(tab, data) { try { await precisaXLSX(); baixarXLSX([[tab === 'entradas' ? 'Entradas' : 'Saídas', data.map(tab === 'entradas' ? linhaE : linhaS)]], `Oralis ${tab} ${S.mes}.xlsx`); } catch (e) { erro(e); } }
 async function exportarAno(linhas, t) {
@@ -834,23 +941,105 @@ async function exportarAno(linhas, t) {
 
 /* ---------- ajustes ---------- */
 async function abaProcs() {
-  const { data } = await db.from('procedimentos').select('*').order('nome'); S.procs = data || [];
-  $('#aba').innerHTML = `<div class="card"><div class="listhead"><span>${S.procs.length} procedimentos · valor e duração são sugeridos ao lançar e ao agendar</span>${pode.editar() ? `<button class="btn sm pri" id="nv">${I.mais}Novo</button>` : ''}</div><div class="list">${S.procs.map(p => `<div class="it" data-id="${p.id}" style="grid-template-columns:1fr auto"><div class="t">${esc(p.nome)} ${p.ativo ? '' : '<span class="tag gray">inativo</span>'}</div><div class="val">${p.valor_padrao ? R(p.valor_padrao) : '<span class="note">sem valor</span>'}<small>${p.duracao_min ? p.duracao_min + ' min' : 'duração padrão'}</small></div></div>`).join('')}</div></div>`;
+  const [{ data }, pr, cv] = await Promise.all([db.from('procedimentos').select('*').order('nome'), db.from('procedimento_precos').select('*'), db.from('convenios').select('*').order('ordem').order('nome')]);
+  S.procs = data || []; S.precos = pr.data || []; S.convs = cv.data || [];
+  const convs = S.convs.filter(c => c.ativo), preco = (p, c) => S.precos.find(x => x.procedimento === p.id && x.convenio === c.id);
+  const col = `grid-template-columns:minmax(140px,1fr) repeat(${convs.length + 1},minmax(86px,auto))`;
+  $('#aba').innerHTML = `<div class="card"><div class="listhead"><span>${S.procs.length} procedimentos · o valor do atendimento escolhido é sugerido ao lançar e ao agendar</span>${pode.cadastros() ? `<button class="btn sm pri" id="nv">${I.mais}Novo</button>` : ''}</div>
+    <div class="it proc-cab" style="${col};cursor:default"><div>Procedimento</div><div class="val">Particular</div>${convs.map(c => `<div class="val">${esc(c.nome)}</div>`).join('')}</div>
+    <div class="list">${S.procs.map(p => `<div class="it" data-id="${p.id}" style="${col}"><div class="t">${esc(p.nome)} ${p.ativo ? '' : '<span class="tag gray">inativo</span>'}<small style="display:block;color:var(--muted);font-weight:400">${p.duracao_min ? p.duracao_min + ' min' : 'duração padrão'}</small></div><div class="val">${p.valor_padrao != null ? R(p.valor_padrao) : '<span class="note">—</span>'}</div>${convs.map(c => { const x = preco(p, c); return `<div class="val">${x ? R(x.valor) : '<span class="note">—</span>'}</div>`; }).join('')}</div>`).join('')}</div></div>
+    <p class="note" style="margin-top:12px">Cortesia e Social não têm valor: essas consultas não geram lançamento de entrada. Os convênios são cadastrados em Financeiro → Convênios.</p>`;
   const form = p => {
-    if (!pode.editar()) return; p = p || { ativo: true };
-    abrirModal(p.id ? 'Procedimento' : 'Novo procedimento', `<label class="f">Nome<input id="xN" value="${esc(p.nome || '')}"></label><div class="grid g2"><label class="f">Valor padrão (R$)<input id="xV" inputmode="decimal" value="${fmtValorInput(p.valor_padrao)}"></label><label class="f">Duração na agenda (min)<input id="xDu" type="number" min="5" max="600" step="5" placeholder="${duracaoPadrao()}" value="${p.duracao_min || ''}"></label></div><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="xA" style="width:auto;min-height:0" ${p.ativo ? 'checked' : ''}> Ativo</label>`,
-      [{ t: 'Salvar', c: 'pri', f: async () => { const v = $('#xV').value.trim() ? parseValor($('#xV').value) : null; const du = Math.round(+$('#xDu').value) || null; if (du && (du < 5 || du > 600)) return toast('A duração deve ficar entre 5 e 600 minutos.', true); const row = { nome: $('#xN').value.trim(), valor_padrao: isNaN(v) ? null : v, duracao_min: du, ativo: $('#xA').checked }; if (!row.nome) return toast('Informe o nome.', true); const { error } = p.id ? await db.from('procedimentos').update(row).eq('id', p.id) : await db.from('procedimentos').insert(row); if (error) throw error; fecharModal(); toast('Salvo.'); abaProcs(); } }],
+    if (!pode.cadastros()) return; p = p || { ativo: true };
+    const todos = S.convs.filter(c => c.ativo || preco(p, c));
+    abrirModal(p.id ? 'Procedimento' : 'Novo procedimento', `<label class="f">Nome<input id="xN" value="${esc(p.nome || '')}"></label>
+      <label class="f">Duração na agenda (min)<input id="xDu" type="number" min="5" max="600" step="5" placeholder="${duracaoPadrao()}" value="${p.duracao_min || ''}"></label>
+      <div style="font-size:13px;font-weight:600;color:var(--muted)">Valor por atendimento (R$)</div>
+      <div class="grid g2"><label class="f">Particular<input id="xV" inputmode="decimal" placeholder="0,00" value="${fmtValorInput(p.valor_padrao)}"></label>
+      ${todos.map(c => `<label class="f">${esc(c.nome)}${c.ativo ? '' : ' (inativo)'}<input data-pc="${c.id}" inputmode="decimal" placeholder="0,00" value="${fmtValorInput(p.id ? preco(p, c)?.valor : null)}"></label>`).join('')}</div>
+      <span class="h" style="font-size:12px;color:var(--muted)">Deixe em branco quando não houver valor definido.</span>
+      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="xA" style="width:auto;min-height:0" ${p.ativo ? 'checked' : ''}> Ativo</label>`,
+      [{ t: 'Salvar', c: 'pri', f: async () => {
+        const lv = el => { const t = el.value.trim(); if (!t) return null; const v = parseValor(t); return isNaN(v) || v < 0 ? NaN : v; };
+        const v = lv($('#xV')); if (Number.isNaN(v)) return toast('Confira o valor Particular.', true);
+        const du = Math.round(+$('#xDu').value) || null; if (du && (du < 5 || du > 600)) return toast('A duração deve ficar entre 5 e 600 minutos.', true);
+        const pcs = [...document.querySelectorAll('[data-pc]')].map(el => ({ convenio: el.dataset.pc, valor: lv(el) }));
+        if (pcs.some(x => Number.isNaN(x.valor))) return toast('Confira os valores dos convênios.', true);
+        const row = { nome: $('#xN').value.trim(), valor_padrao: v, duracao_min: du, ativo: $('#xA').checked }; if (!row.nome) return toast('Informe o nome.', true);
+        const { data: sv, error } = p.id ? await db.from('procedimentos').update(row).eq('id', p.id).select('id').single() : await db.from('procedimentos').insert(row).select('id').single(); if (error) throw error;
+        const up = pcs.filter(x => x.valor != null).map(x => ({ procedimento: sv.id, convenio: x.convenio, valor: x.valor })), del = pcs.filter(x => x.valor == null).map(x => x.convenio);
+        if (up.length) { const { error: e2 } = await db.from('procedimento_precos').upsert(up); if (e2) throw e2; }
+        if (del.length) { const { error: e3 } = await db.from('procedimento_precos').delete().eq('procedimento', sv.id).in('convenio', del); if (e3) throw e3; }
+        fecharModal(); toast('Salvo.'); abaProcs(); } }],
       p.id ? [{ t: 'Excluir', c: 'danger', f: async () => { if (!await confirmar('Excluir este procedimento da lista? Os lançamentos antigos não mudam.')) return; const { error } = await db.from('procedimentos').delete().eq('id', p.id); if (error) return erro(error); toast('Excluído.'); abaProcs(); } }] : []);
   };
   $('#nv') && ($('#nv').onclick = () => form());
-  document.querySelectorAll('#aba .it').forEach(el => el.onclick = () => form(S.procs.find(p => p.id === el.dataset.id)));
+  document.querySelectorAll('#aba .list .it').forEach(el => el.onclick = () => form(S.procs.find(p => p.id === el.dataset.id)));
+}
+async function abaConvenios() {
+  const { data, error } = await db.from('convenios').select('*').order('ordem').order('nome'); if (error) throw error; S.convs = data || [];
+  $('#aba').innerHTML = `<div class="card"><div class="listhead"><span>${S.convs.length} ${S.convs.length === 1 ? 'convênio' : 'convênios'}</span>${pode.cadastros() ? `<button class="btn sm pri" id="nv">${I.mais}Novo</button>` : ''}</div><div class="list">${S.convs.map(c => `<div class="it" data-id="${c.id}" style="grid-template-columns:1fr auto"><div class="t">${esc(c.nome)}</div><div>${c.ativo ? '<span class="tag">ativo</span>' : '<span class="tag gray">inativo</span>'}</div></div>`).join('') || '<div class="empty">Nenhum convênio.</div>'}</div></div>
+    <p class="note" style="margin-top:12px">Os convênios ativos aparecem no campo Atendimento da consulta e da entrada. Os preços de cada convênio ficam em Financeiro → Procedimentos.</p>`;
+  const form = c => {
+    if (!pode.cadastros()) return; c = c || { ativo: true, ordem: S.convs.length + 1 };
+    abrirModal(c.id ? 'Convênio' : 'Novo convênio', `<label class="f">Nome<input id="xN" value="${esc(c.nome || '')}"></label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="xA" style="width:auto;min-height:0" ${c.ativo ? 'checked' : ''}> Ativo</label>${c.id ? '<div class="note">Inativo: deixa de aparecer para novas consultas e lançamentos; os antigos continuam com ele.</div>' : ''}`,
+      [{ t: 'Salvar', c: 'pri', f: async () => { const row = { nome: $('#xN').value.trim(), ativo: $('#xA').checked, ordem: c.ordem }; if (!row.nome) return toast('Informe o nome.', true); const { error } = c.id ? await db.from('convenios').update(row).eq('id', c.id) : await db.from('convenios').insert(row); if (error) throw /duplicate|23505/.test(error.message) ? new Error('Já existe um convênio com esse nome.') : error; fecharModal(); toast('Salvo.'); abaConvenios(); } }],
+      c.id ? [{ t: 'Excluir', c: 'danger', f: async () => { if (!await confirmar('Excluir este convênio? Só é possível se nenhuma consulta ou entrada usar ele; se já foi usado, deixe-o inativo.')) return; const { error } = await db.from('convenios').delete().eq('id', c.id); if (error) return erro(error); toast('Excluído.'); abaConvenios(); } }] : []);
+  };
+  $('#nv') && ($('#nv').onclick = () => form());
+  document.querySelectorAll('#aba .it').forEach(el => el.onclick = () => form(S.convs.find(c => c.id === el.dataset.id)));
+}
+async function abaFeriados() {
+  const { data, error } = await db.from('feriados').select('*').order('mes').order('dia'); if (error) throw error;
+  S.feriados = data || []; FER_CACHE = {};
+  const y = S.ferAno || new Date().getFullYear(), ed = pode.cadastros(), dis = ed ? '' : 'disabled';
+  const lista = feriadosAnoTodos(y);
+  $('#aba').innerHTML = `<div class="card pad" style="margin-bottom:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+      <div class="mes"><button data-fa="-1" aria-label="Ano anterior">‹</button><b style="min-width:60px;text-align:center">${y}</b><button data-fa="1" aria-label="Próximo ano">›</button></div>
+      <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="fFac" style="width:auto;min-height:0" ${S.cfg.feriados_facultativos !== false ? 'checked' : ''} ${dis}> Mostrar pontos facultativos (Carnaval, Cinzas e Corpus Christi)</label>
+      <span style="flex:1"></span>${ed ? `<button class="btn sm pri" id="fNovo">${I.mais}Novo feriado</button>` : ''}</div>
+    <div class="card"><div class="listhead"><span>${lista.filter(f => !f.oculto).length} feriados em ${y} · aparecem na agenda e geram aviso ao marcar consulta</span></div><div class="list">
+    ${lista.map(f => `<div class="it" ${f.local ? `data-fid="${f.id}"` : ''} style="grid-template-columns:70px 1fr auto;${f.local ? '' : 'cursor:default'}${f.oculto ? ';opacity:.55' : ''}"><div class="d">${dCurto(f.data)}<small style="display:block;color:var(--muted)">${DIAS_C[diaSem(f.data)]}</small></div><div class="t">${esc(f.nome)} <span class="tag ${f.tipo === 'nacional' ? '' : f.tipo === 'facultativo' ? 'gray' : 'warn'}">${FER_TIPO[f.tipo]}</span>${f.local && S.feriados.find(x => x.id === f.id)?.ano ? ' <span class="tag gray">só em ' + y + '</span>' : ''}</div>
+      <div>${f.local ? (ed ? '<span class="note">editar ›</span>' : '') : `<label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" data-ocu="${f.data}|${esc(f.nome)}" style="width:auto;min-height:0" ${f.oculto ? '' : 'checked'} ${dis}> mostrar</label>`}</div></div>`).join('')}</div></div>
+    <p class="note" style="margin-top:12px">Os feriados nacionais e os pontos facultativos são calculados sozinhos para cada ano (inclusive Carnaval, Sexta-feira Santa e Corpus Christi). Os de Morrinhos e os que você incluir ficam na lista e podem ser editados. Quando um decreto mudar a data num ano, abra o feriado e use "Mudar a data só em ${y}".</p>`;
+  document.querySelectorAll('[data-fa]').forEach(b => b.onclick = () => { S.ferAno = y + +b.dataset.fa; abaFeriados(); });
+  $('#fFac').onchange = async e => { try { await salvarConfig([['feriados_facultativos', e.target.checked]]); S.cfg.feriados_facultativos = e.target.checked; FER_CACHE = {}; abaFeriados(); } catch (er) { erro(er); } };
+  document.querySelectorAll('[data-ocu]').forEach(c => c.onchange = async () => { const k = c.dataset.ocu; let o = (S.cfg.feriados_ocultos || []).filter(x => x !== k); if (!c.checked) o.push(k); try { await salvarConfig([['feriados_ocultos', o]]); S.cfg.feriados_ocultos = o; FER_CACHE = {}; abaFeriados(); } catch (er) { erro(er); } });
+  const form = f => {
+    if (!ed) return; f = f || { tipo: 'municipal', ativo: true };
+    const recorrente = !f.ano;
+    abrirModal(f.id ? 'Feriado' : 'Novo feriado', `<label class="f">Nome<input id="xN" value="${esc(f.nome || '')}" placeholder="Ex.: Aniversário da cidade"></label>
+      <div class="grid g3"><label class="f">Dia<input id="xD" type="number" min="1" max="31" value="${f.dia || ''}"></label><label class="f">Mês<select id="xM">${MESES.map((m, i) => `<option value="${i + 1}" ${f.mes === i + 1 ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
+      <label class="f">Tipo<select id="xT">${['municipal', 'estadual', 'outro'].map(t => `<option value="${t}" ${f.tipo === t ? 'selected' : ''}>${FER_TIPO[t]}</option>`).join('')}</select></label></div>
+      <label class="f">Vale<select id="xR"><option value="">Todo ano</option><option value="${f.ano || y}" ${f.ano ? 'selected' : ''}>Só em ${f.ano || y}</option></select></label>
+      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="xA" style="width:auto;min-height:0" ${f.ativo ? 'checked' : ''}> Mostrar na agenda</label>
+      ${f.id && recorrente && (f.pula_anos || []).length ? `<div class="note">Data fixa não vale em: ${f.pula_anos.join(', ')}.</div>` : ''}`,
+      [{ t: 'Salvar', c: 'pri', f: async () => {
+        const row = { nome: $('#xN').value.trim(), dia: +$('#xD').value, mes: +$('#xM').value, tipo: $('#xT').value, ano: $('#xR').value ? +$('#xR').value : null, ativo: $('#xA').checked };
+        if (!row.nome) return toast('Informe o nome.', true);
+        if (!(row.dia >= 1 && row.dia <= 31) || dataDe(`2024-${String(row.mes).padStart(2, '0')}-${String(row.dia).padStart(2, '0')}`).getDate() !== row.dia) return toast('Confira o dia e o mês.', true);
+        const { error } = f.id ? await db.from('feriados').update(row).eq('id', f.id) : await db.from('feriados').insert(row); if (error) throw error;
+        fecharModal(); toast('Salvo.'); abaFeriados(); } }],
+      f.id ? [...(recorrente ? [{ t: `Mudar a data só em ${y}`, f: async () => {
+        const padrao = `${y}-${String(f.mes).padStart(2, '0')}-${String(f.dia).padStart(2, '0')}`;
+        abrirModal(`Mudar a data em ${y}`, `<p style="margin:0">"${esc(f.nome)}" costuma ser em ${dCurto(padrao)}. Escolha a data em que ele vai valer só em ${y} (por exemplo, quando um decreto transferir o feriado). Nos outros anos continua igual.</p><label class="f">Nova data<input type="date" id="xNd" min="${y}-01-01" max="${y}-12-31" value="${padrao}"></label>`,
+          [{ t: 'Mudar', c: 'pri', f: async () => {
+            const nd = $('#xNd').value; if (!nd || nd.slice(0, 4) !== String(y)) return toast(`Escolha uma data em ${y}.`, true);
+            const { error: e1 } = await db.from('feriados').insert({ nome: f.nome, dia: +nd.slice(8, 10), mes: +nd.slice(5, 7), ano: y, tipo: f.tipo }); if (e1) throw e1;
+            const { error: e2 } = await db.from('feriados').update({ pula_anos: [...new Set([...(f.pula_anos || []), y])] }).eq('id', f.id); if (e2) throw e2;
+            fecharModal(); toast(`Em ${y}, "${f.nome}" fica em ${dCurto(nd)}.`); abaFeriados(); } }]);
+      } }] : []),
+        { t: 'Excluir', c: 'danger', f: async () => { if (!await confirmar(`Excluir o feriado "${esc(f.nome)}"${recorrente ? ' de todos os anos' : ''}?`)) return; const { error } = await db.from('feriados').delete().eq('id', f.id); if (error) return erro(error); toast('Excluído.'); abaFeriados(); } }] : []);
+  };
+  $('#fNovo') && ($('#fNovo').onclick = () => form());
+  document.querySelectorAll('[data-fid]').forEach(el => el.onclick = () => form(S.feriados.find(x => x.id === el.dataset.fid)));
 }
 async function abaCats() {
   const { data } = await db.from('categorias').select('*').order('tipo').order('nome'); S.cats = data || [];
-  const bloco = (tipo, tit) => `<div class="card" style="margin-bottom:12px"><div class="listhead"><span>${tit}</span>${pode.editar() ? `<button class="btn sm" data-nv="${tipo}">${I.mais}Nova</button>` : ''}</div><div class="list">${S.cats.filter(c => c.tipo === tipo).map(c => `<div class="it" data-id="${c.id}" style="grid-template-columns:1fr auto"><div class="t">${esc(c.nome)}</div><div>${c.ativo ? '<span class="tag">ativa</span>' : '<span class="tag gray">inativa</span>'}</div></div>`).join('')}</div></div>`;
+  const bloco = (tipo, tit) => `<div class="card" style="margin-bottom:12px"><div class="listhead"><span>${tit}</span>${pode.cadastros() ? `<button class="btn sm" data-nv="${tipo}">${I.mais}Nova</button>` : ''}</div><div class="list">${S.cats.filter(c => c.tipo === tipo).map(c => `<div class="it" data-id="${c.id}" style="grid-template-columns:1fr auto"><div class="t">${esc(c.nome)}</div><div>${c.ativo ? '<span class="tag">ativa</span>' : '<span class="tag gray">inativa</span>'}</div></div>`).join('')}</div></div>`;
   $('#aba').innerHTML = bloco('saida', 'Categorias de saída') + bloco('entrada', 'Tipos de entrada');
   const form = c => {
-    if (!pode.editar()) return;
+    if (!pode.cadastros()) return;
     abrirModal(c.id ? 'Categoria' : 'Nova categoria', `<label class="f">Nome<input id="xN" value="${esc(c.nome || '')}"></label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="xA" style="width:auto;min-height:0" ${c.ativo !== false ? 'checked' : ''}> Ativa</label>${c.id ? '<div class="note">Renomear muda só a lista; lançamentos antigos mantêm o nome que tinham.</div>' : ''}`,
       [{ t: 'Salvar', c: 'pri', f: async () => { const row = { nome: $('#xN').value.trim(), ativo: $('#xA').checked, tipo: c.tipo }; if (!row.nome) return toast('Informe o nome.', true); const { error } = c.id ? await db.from('categorias').update(row).eq('id', c.id) : await db.from('categorias').insert(row); if (error) throw error; fecharModal(); toast('Salvo.'); abaCats(); } }]);
   };
@@ -859,17 +1048,17 @@ async function abaCats() {
 }
 async function abaFormas() {
   const { data } = await db.from('formas_pagamento').select('*').order('ordem'); S.formas = data || [];
-  $('#aba').innerHTML = `<div class="card"><div class="listhead"><span>Formas de pagamento</span>${pode.editar() ? `<button class="btn sm" id="nv">${I.mais}Nova</button>` : ''}</div><div class="list">${S.formas.map(f => `<div class="it" data-n="${esc(f.nome)}" style="grid-template-columns:1fr auto"><div class="t">${esc(f.nome)}</div><div>${f.ativo ? '<span class="tag">ativa</span>' : '<span class="tag gray">inativa</span>'}</div></div>`).join('')}</div></div>`;
+  $('#aba').innerHTML = `<div class="card"><div class="listhead"><span>Formas de pagamento</span>${pode.cadastros() ? `<button class="btn sm" id="nv">${I.mais}Nova</button>` : ''}</div><div class="list">${S.formas.map(f => `<div class="it" data-n="${esc(f.nome)}" style="grid-template-columns:1fr auto"><div class="t">${esc(f.nome)}</div><div>${f.ativo ? '<span class="tag">ativa</span>' : '<span class="tag gray">inativa</span>'}</div></div>`).join('')}</div></div>`;
   $('#nv') && ($('#nv').onclick = () => abrirModal('Nova forma de pagamento', `<label class="f">Nome<input id="xN"></label>`, [{ t: 'Salvar', c: 'pri', f: async () => { const nome = $('#xN').value.trim(); if (!nome) return; const { error } = await db.from('formas_pagamento').insert({ nome, ordem: S.formas.length + 1 }); if (error) throw error; fecharModal(); abaFormas(); } }]));
-  if (pode.editar()) document.querySelectorAll('#aba .it').forEach(el => el.onclick = async () => { const f = S.formas.find(x => x.nome === el.dataset.n); const { error } = await db.from('formas_pagamento').update({ ativo: !f.ativo }).eq('nome', f.nome); if (error) return erro(error); toast(f.ativo ? 'Desativada.' : 'Ativada.'); abaFormas(); });
+  if (pode.cadastros()) document.querySelectorAll('#aba .it').forEach(el => el.onclick = async () => { const f = S.formas.find(x => x.nome === el.dataset.n); const { error } = await db.from('formas_pagamento').update({ ativo: !f.ativo }).eq('nome', f.nome); if (error) return erro(error); toast(f.ativo ? 'Desativada.' : 'Ativada.'); abaFormas(); });
 }
 async function abaFixas() {
   const { data, error } = await db.from('recorrentes').select('*').order('dia'); if (error) throw error;
   const tot = data.filter(r => r.ativo).reduce((s, r) => s + N(r.valor), 0);
-  $('#aba').innerHTML = `<div class="card"><div class="listhead"><span>Despesas que se repetem todo mês · ${R(tot)}/mês</span><span class="pill-row">${pode.editar() ? `<button class="btn sm" id="ger">Gerar no mês…</button><button class="btn sm pri" id="nv">${I.mais}Nova</button>` : ''}</span></div>
+  $('#aba').innerHTML = `<div class="card"><div class="listhead"><span>Despesas que se repetem todo mês · ${R(tot)}/mês</span><span class="pill-row">${pode.cadastros() ? `<button class="btn sm" id="ger">Gerar no mês…</button><button class="btn sm pri" id="nv">${I.mais}Nova</button>` : ''}</span></div>
     ${data.length ? `<div class="list">${data.map(r => `<div class="it" data-id="${r.id}"><div class="d">dia ${r.dia}</div><div style="min-width:0"><div class="t">${esc(r.credor || r.descricao || r.categoria)} ${r.ativo ? '' : '<span class="tag gray">pausada</span>'}</div><div class="sub"><span class="tag">${esc(r.categoria)}</span> ${esc(r.credor ? r.descricao || '' : '')}</div></div><div class="val out">${R(r.valor)}</div></div>`).join('')}</div>` : '<div class="empty">Cadastre aqui o aluguel, salários, marketing e outras contas fixas. Depois, com um toque, o Oralis lança todas no mês (sem duplicar as que já foram lançadas).</div>'}</div>`;
   const form = r => {
-    if (!pode.editar()) return; r = r || { dia: 5, ativo: true, forma: 'Pix' };
+    if (!pode.cadastros()) return; r = r || { dia: 5, ativo: true, forma: 'Pix' };
     abrirModal(r.id ? 'Despesa fixa' : 'Nova despesa fixa', `
       <div class="grid g2"><label class="f">Categoria<select id="xC">${opts(S.cats.filter(c => c.tipo === 'saida' && c.ativo).map(c => c.nome), r.categoria, 'Escolha…')}</select></label><label class="f">Valor (R$)<input id="xV" inputmode="decimal" value="${fmtValorInput(r.valor)}"></label></div>
       <label class="f">Credor<input id="xCr" value="${esc(r.credor || '')}"></label><label class="f">Descrição<input id="xD" value="${esc(r.descricao || '')}"></label>
@@ -885,7 +1074,7 @@ async function abaFixas() {
 }
 async function abaHistorico() {
   const { data, error } = await db.from('historico').select('*').order('em', { ascending: false }).limit(200); if (error) throw error;
-  const nomes = { entradas: 'Entrada', saidas: 'Saída', pacientes: 'Paciente', procedimentos: 'Procedimento', recorrentes: 'Despesa fixa', perfis: 'Pessoa', categorias: 'Categoria', agendamentos: 'Agenda' };
+  const nomes = { entradas: 'Entrada', saidas: 'Saída', pacientes: 'Paciente', procedimentos: 'Procedimento', convenios: 'Convênio', feriados: 'Feriado', recorrentes: 'Despesa fixa', perfis: 'Pessoa', categorias: 'Categoria', agendamentos: 'Agenda' };
   const ign = ['id', 'criado_em', 'criado_por', 'atualizado_em', 'competencia', 'paciente', 'entrada'];
   const rotulo = r => { const o = r.depois || r.antes || {}; return o.nome || o.pessoa || o.credor || o.descricao || o.categoria || (o.hora_ini ? (o.tipo === 'bloqueio' ? 'bloqueio ' : '') + dBR(o.data) + ' ' + hm(o.hora_ini) + (o.procedimento ? ' · ' + o.procedimento : '') : '') || ''; };
   const dif = r => {
@@ -935,27 +1124,21 @@ const dentroDoHorario = (iso, ini, fim) => faixasDia(iso).some(([a, f]) => ini >
 async function telaAgenda() {
   if (!S.agDia) S.agDia = hoje();
   if (!S.agModo) S.agModo = window.innerWidth > 820 ? 'semana' : 'dia';
+  if (S.agModo === 'mes') return telaAgendaMes();
   const semana = S.agModo === 'semana';
   const ini = semana ? inicioSemana(S.agDia) : S.agDia, fim = semana ? somaDias(ini, 6) : S.agDia;
   const titulo = semana ? `${dataDe(ini).getDate()} ${MESES[dataDe(ini).getMonth()].slice(0, 3)} – ${dataDe(fim).getDate()} ${MESES[dataDe(fim).getMonth()].slice(0, 3)}` : dataLonga(S.agDia);
   const extra = `<div class="ag-ctl">
       <div class="mes"><button data-ad="-1" aria-label="Anterior">‹</button><b class="ag-tit">${titulo}</b><button data-ad="1" aria-label="Próximo">›</button></div>
       <button class="btn sm" id="agHoje">Hoje</button>
-      <div class="seg mini"><button data-am="dia" class="${!semana ? 'on' : ''}">Dia</button><button data-am="semana" class="${semana ? 'on' : ''}">Semana</button></div>
-      ${pode.lancar() ? `<button class="btn sm" id="agBloq">Bloquear horário</button><button class="btn sm pri" id="agNova">${I.mais}Consulta</button>` : ''}
+      ${segModoAgenda()}
+      ${pode.marcar() ? `<button class="btn sm" id="agBloq">Bloquear horário</button><button class="btn sm pri" id="agNova">${I.mais}Consulta</button>` : ''}
     </div>`;
   $('#main').innerHTML = cabecalho('Agenda', extra) + `<div class="ag-lay"><div class="card" id="agWrap"><div class="empty">Carregando…</div></div>
-    <aside class="ag-lado"><details class="card ag-calc" id="agCalc" ${window.innerWidth > 1100 ? 'open' : ''}><summary>${I.agenda}<span>Calendário</span></summary><div id="agCal"></div></details>
-      <div class="card pad ag-cores"><div class="ag-cores-h"><h3>Situações</h3>${pode.editar() ? '<button class="btn sm ghost" id="agCores">Mudar cores</button>' : ''}</div>
-      ${Object.entries(SITU).map(([k, n]) => `<div class="ag-sw"><i style="background:${corSit(k)}"></i>${n}</div>`).join('')}<div class="ag-sw"><i class="bl" style="--c:${corSit('bloqueio')}"></i>Horário bloqueado</div></div></aside></div>`;
-  $('#agCores') && ($('#agCores').onclick = formCores);
-  if (!S.calMes || S.calDe !== S.agDia) { S.calMes = S.agDia.slice(0, 7); S.calDe = S.agDia; }
-  miniCal(semana ? ini : S.agDia, semana ? fim : S.agDia).catch(erro);
+    ${ladoAgenda()}</div>`;
+  ligarLadoAgenda(semana ? ini : S.agDia, semana ? fim : S.agDia);
   document.querySelectorAll('[data-ad]').forEach(b => b.onclick = () => { S.agDia = somaDias(S.agDia, +b.dataset.ad * (semana ? 7 : 1)); render(); });
-  $('#agHoje').onclick = () => { S.agDia = hoje(); render(); };
-  document.querySelectorAll('[data-am]').forEach(b => b.onclick = () => { S.agModo = b.dataset.am; render(); });
   $('#agNova') && ($('#agNova').onclick = () => formConsulta(null, { data: semana && (S.agDia < ini || S.agDia > fim) ? ini : S.agDia }));
-  $('#agBloq') && ($('#agBloq').onclick = () => formBloqueio(null, { data: S.agDia }));
 
   const [, ag] = await Promise.all([carregarHorarios(), db.from('agendamentos').select('*, pacientes(nome,telefone,telefone2)').gte('data', ini).lte('data', fim).order('data').order('hora_ini')]);
   if (ag.error) throw ag.error;
@@ -990,16 +1173,16 @@ async function telaAgenda() {
     const blocos = itens.map(({ a, i, f, l, n }) => {
       const h = (f - i) * PPM, linhas = Math.floor((h - 6) / 15), cls = a.tipo === 'bloqueio' ? 'bloq' : a.situacao;
       const nome = a.tipo === 'bloqueio' ? (a.obs || 'Horário bloqueado') : (a.pacientes?.nome || 'Paciente');
-      return `<button class="ag-ev ${cls}" data-ag="${a.id}" style="--c:${corSit(a.tipo === 'bloqueio' ? 'bloqueio' : a.situacao)};top:${(i - gIni) * PPM}px;height:${Math.max(h, 18)}px;left:calc(${l * 100 / n}% + 2px);width:calc(${100 / n}% - 4px)" title="${esc(hm(a.hora_ini) + ' ' + nome)}">
+      return `<button class="ag-ev ${cls}" data-ag="${a.id}" style="--c:${corSit(a.tipo === 'bloqueio' ? 'bloqueio' : a.situacao)};top:${(i - gIni) * PPM}px;height:${Math.max(h, 18)}px;left:calc(${l * 100 / n}% + 2px);width:calc(${100 / n}% - 4px)" title="${esc(hm(a.hora_ini) + ' ' + nome + (a.procedimento ? ' · ' + a.procedimento : '') + (a.atendimento ? ' · ' + atendTxt(a.atendimento, a.convenio) : ''))}">
         <b>${hm(a.hora_ini)}${n === 1 ? '–' + hm(a.hora_fim) : ''}</b><span class="n">${esc(nome)}</span>${linhas >= 3 && a.procedimento ? `<span class="p">${esc(a.procedimento)}</span>` : ''}${a.tipo === 'consulta' && a.situacao !== 'agendado' && linhas >= (a.procedimento ? 4 : 3) ? `<i>${SITU[a.situacao]}</i>` : ''}</button>`;
     }).join('');
     const agora = d === hoje() ? (() => { const n = new Date(), m = n.getHours() * 60 + n.getMinutes(); return m >= gIni && m <= gFim ? `<div class="ag-agora" style="top:${(m - gIni) * PPM}px"></div>` : ''; })() : '';
-    return `<div class="ag-col" data-dia="${d}" style="height:${alt}px">${horas.map(m => `<div class="ag-linha" style="top:${(m - gIni) * PPM}px"></div><div class="ag-linha meia" style="top:${(m + 30 - gIni) * PPM}px"></div>`).join('')}${sombras}${agora}${blocos}</div>`;
+    return `<div class="ag-col${feriadosDo(d).length ? ' fer' : ''}" data-dia="${d}" style="height:${alt}px">${horas.map(m => `<div class="ag-linha" style="top:${(m - gIni) * PPM}px"></div><div class="ag-linha meia" style="top:${(m + 30 - gIni) * PPM}px"></div>`).join('')}${sombras}${agora}${blocos}</div>`;
   };
 
   $('#agWrap').innerHTML = `<div class="listhead"><span>${resumoTxt}</span></div>
     <div class="ag-scroll"><div class="ag-grade" style="--ncol:${dias.length}">
-      <div class="ag-cab"><div></div>${dias.map(d => `<div class="${d === hoje() ? 'hoje' : ''}"${semana ? ` data-vd="${d}"` : ''}><small>${DIAS_C[diaSem(d)]}</small><b>${dataDe(d).getDate()}</b></div>`).join('')}</div>
+      <div class="ag-cab"><div></div>${dias.map(d => `<div class="${d === hoje() ? 'hoje' : ''}${feriadosDo(d).length ? ' fer' : ''}"${semana ? ` data-vd="${d}"` : ''}><small>${DIAS_C[diaSem(d)]}</small><b>${dataDe(d).getDate()}</b>${feriadosDo(d).length ? `<em class="ag-fer" title="${esc(feriadoTxt(d))}">${esc(feriadosDo(d)[0].nome)}</em>` : ''}</div>`).join('')}</div>
       <div class="ag-corpo"><div class="ag-horas" style="height:${alt}px">${horas.map(m => `<span style="top:${(m - gIni) * PPM}px">${deMin(m)}</span>`).join('')}</div>${dias.map(coluna).join('')}</div>
     </div></div>
     ${!dias.length ? '<div class="empty">A profissional não atende nesta semana.</div>' : ''}
@@ -1008,7 +1191,7 @@ async function telaAgenda() {
 
   document.querySelectorAll('[data-vd]').forEach(el => el.onclick = () => { S.agDia = el.dataset.vd; S.agModo = 'dia'; render(); });
   document.querySelectorAll('.ag-ev').forEach(el => el.onclick = e => { e.stopPropagation(); const a = S.agLista.find(x => x.id === el.dataset.ag); a.tipo === 'bloqueio' ? formBloqueio(a) : formConsulta(a); });
-  if (pode.lancar()) document.querySelectorAll('.ag-col').forEach(col => col.onclick = e => {
+  if (pode.marcar()) document.querySelectorAll('.ag-col').forEach(col => col.onclick = e => {
     if (e.target.closest('.ag-ev')) return;
     const y = e.clientY - col.getBoundingClientRect().top, m = gIni + Math.floor(y / PPM / 15) * 15;
     formConsulta(null, { data: col.dataset.dia, hora_ini: deMin(m) });
@@ -1017,9 +1200,65 @@ async function telaAgenda() {
   const sc = $('.ag-scroll'); if (sc && dias.length) { const prim = Math.min(...dias.map(d => faixasDia(d)[0]?.[0] ?? 1440), ...S.agLista.filter(x => dias.includes(x.data)).map(x => aMin(hm(x.hora_ini)))); sc.scrollTop = Math.max(0, ((prim < 1440 ? prim : 480) - 30 - gIni) * PPM); }
 }
 
+/* ----- partes comuns da agenda ----- */
+function segModoAgenda() {
+  const m = S.agModo;
+  return `<div class="seg mini"><button data-am="dia" class="${m === 'dia' ? 'on' : ''}">Dia</button><button data-am="semana" class="${m === 'semana' ? 'on' : ''}">Semana</button><button data-am="mes" class="${m === 'mes' ? 'on' : ''}">Mês</button></div>`;
+}
+function ladoAgenda() {
+  return `<aside class="ag-lado"><details class="card ag-calc" id="agCalc" ${window.innerWidth > 1100 ? 'open' : ''}><summary>${I.agenda}<span>Calendário</span></summary><div id="agCal"></div></details>
+      <div class="card pad ag-cores"><div class="ag-cores-h"><h3>Situações</h3>${pode.cadastros() ? '<button class="btn sm ghost" id="agCores">Mudar cores</button>' : ''}</div>
+      ${Object.entries(SITU).map(([k, n]) => `<div class="ag-sw"><i style="background:${corSit(k)}"></i>${n}</div>`).join('')}<div class="ag-sw"><i class="bl" style="--c:${corSit('bloqueio')}"></i>Horário bloqueado</div><div class="ag-sw"><i class="fe"></i>Feriado</div></div></aside>`;
+}
+function ligarLadoAgenda(selIni, selFim) {
+  $('#agCores') && ($('#agCores').onclick = formCores);
+  if (!S.calMes || S.calDe !== S.agDia) { S.calMes = S.agDia.slice(0, 7); S.calDe = S.agDia; }
+  miniCal(selIni, selFim).catch(erro);
+  $('#agHoje').onclick = () => { S.agDia = hoje(); render(); };
+  document.querySelectorAll('[data-am]').forEach(b => b.onclick = () => { S.agModo = b.dataset.am; render(); });
+  $('#agBloq') && ($('#agBloq').onclick = () => formBloqueio(null, { data: S.agDia }));
+}
+
+/* ----- visão por mês ----- */
+async function telaAgendaMes() {
+  const ym = S.agDia.slice(0, 7), prim = ym + '-01', ultimo = somaDias(fimMes(ym), -1);
+  const ini = inicioSemana(prim), fim = somaDias(inicioSemana(ultimo), 6);
+  const extra = `<div class="ag-ctl">
+      <div class="mes"><button data-ad="-1" aria-label="Mês anterior">‹</button><b class="ag-tit" style="text-transform:capitalize">${mesNome(ym)}</b><button data-ad="1" aria-label="Próximo mês">›</button></div>
+      <button class="btn sm" id="agHoje">Hoje</button>
+      ${segModoAgenda()}
+      ${pode.marcar() ? `<button class="btn sm" id="agBloq">Bloquear horário</button><button class="btn sm pri" id="agNova">${I.mais}Consulta</button>` : ''}
+    </div>`;
+  $('#main').innerHTML = cabecalho('Agenda', extra) + `<div class="ag-lay"><div class="card" id="agWrap"><div class="empty">Carregando…</div></div>${ladoAgenda()}</div>`;
+  ligarLadoAgenda(prim, ultimo);
+  document.querySelectorAll('[data-ad]').forEach(b => b.onclick = () => { const n = somaMes(ym, +b.dataset.ad); S.agDia = n === mesAtual() ? hoje() : n + '-01'; render(); });
+  $('#agNova') && ($('#agNova').onclick = () => formConsulta(null, { data: S.agDia }));
+
+  const [, ag] = await Promise.all([carregarHorarios(), db.from('agendamentos').select('*, pacientes(nome,telefone,telefone2)').gte('data', ini).lte('data', fim).neq('situacao', 'desmarcado').order('data').order('hora_ini')]);
+  if (ag.error) throw ag.error;
+  S.agLista = ag.data || [];
+  const cons = S.agLista.filter(a => a.tipo === 'consulta' && a.data.slice(0, 7) === ym);
+  const MAX = window.innerWidth <= 820 ? 2 : 4;
+  const cel = []; for (let d = ini; d <= fim; d = somaDias(d, 1)) cel.push(d);
+  const celula = d => {
+    const it = S.agLista.filter(a => a.data === d), fer = feriadosDo(d), off = !faixasDia(d).length;
+    const linhas = it.slice(0, MAX).map(a => {
+      const bl = a.tipo === 'bloqueio', nome = bl ? (a.obs || 'Bloqueado') : (a.pacientes?.nome || 'Paciente');
+      return `<button class="am-ev${bl ? ' bl' : ''}" data-ag="${a.id}" style="--c:${corSit(bl ? 'bloqueio' : a.situacao)}" title="${esc(hm(a.hora_ini) + '–' + hm(a.hora_fim) + ' ' + nome + (a.procedimento ? ' · ' + a.procedimento : '') + (a.atendimento ? ' · ' + atendTxt(a.atendimento, a.convenio) : '') + (bl ? '' : ' · ' + SITU[a.situacao]))}"><b>${hm(a.hora_ini)}</b> ${esc(nome)}</button>`;
+    }).join('');
+    return `<div class="am-d${d.slice(0, 7) !== ym ? ' fora' : ''}${d === hoje() ? ' hoje' : ''}${fer.length ? ' fer' : ''}${off ? ' off' : ''}" data-md="${d}">
+      <div class="am-h"><span class="am-n">${dataDe(d).getDate()}</span>${fer.length ? `<em title="${esc(feriadoTxt(d))}">${esc(fer[0].nome)}</em>` : ''}</div>
+      ${linhas}${it.length > MAX ? `<button class="am-mais" data-md2="${d}">+${it.length - MAX}<span class="am-o"> ${it.length - MAX === 1 ? 'outra' : 'outras'}</span></button>` : ''}</div>`;
+  };
+  $('#agWrap').innerHTML = `<div class="listhead"><span>${cons.length} ${cons.length === 1 ? 'consulta' : 'consultas'} em ${mesNome(ym)} · ${cons.filter(a => a.situacao === 'atendido').length} atendidas</span><span class="note">Toque num dia para abrir a visão do dia</span></div>
+    <div class="am-g">${['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'].map(x => `<div class="am-w">${x}</div>`).join('')}${cel.map(celula).join('')}</div>`;
+  document.querySelectorAll('[data-md]').forEach(el => el.onclick = e => { if (e.target.closest('.am-ev')) return; S.agDia = el.dataset.md; S.agModo = 'dia'; render(); });
+  document.querySelectorAll('.am-ev').forEach(el => el.onclick = e => { e.stopPropagation(); const a = S.agLista.find(x => x.id === el.dataset.ag); a.tipo === 'bloqueio' ? formBloqueio(a) : formConsulta(a); });
+}
+
 /* ----- consulta ----- */
 async function formConsulta(a, pre) {
-  const novo = !a, ed = pode.lancar(), dis = ed ? '' : 'disabled';
+  const novo = !a, ed = pode.marcar(), dis = ed ? '' : 'disabled';
   a = a || Object.assign({ data: hoje(), hora_ini: '08:00', situacao: 'agendado', tipo: 'consulta' }, pre || {});
   const ini = hm(a.hora_ini), fim = hm(a.hora_fim) || deMin(aMin(ini) + duracaoPadrao());
   const procs = S.procs.filter(p => p.ativo);
@@ -1030,17 +1269,18 @@ async function formConsulta(a, pre) {
     <datalist id="dlPacA">${S.pacs.filter(p => p.ativo).map(p => `<option value="${esc(p.nome)}">`).join('')}</datalist>
     <label class="f">Procedimento<input id="cProc" list="dlProcA" autocomplete="off" value="${esc(a.procedimento || '')}" ${dis}><span class="h" id="hProc"></span></label>
     <datalist id="dlProcA">${procs.map(p => `<option value="${esc(p.nome)}">${p.duracao_min ? p.duracao_min + ' min' : ''}</option>`).join('')}</datalist>
+    ${camposAtend('c', a.atendimento, a.convenio, dis, true)}<div class="note" id="cPreco" style="margin-top:-6px"></div>
     <div class="grid g3"><label class="f">Data<input type="date" id="cData" value="${a.data}" ${dis}></label><label class="f">Início<input type="time" step="300" id="cIni" value="${ini}" ${dis}></label><label class="f">Fim<input type="time" step="300" id="cFim" value="${fim}" ${dis}></label></div>
     <div class="note" id="cAviso"></div>
     ${!novo ? `<div><div style="font-size:13px;font-weight:600;color:var(--muted);margin-bottom:6px">Situação</div><div class="seg sit" id="cSit">${Object.entries(SITU).map(([k, n]) => `<button type="button" data-s="${k}" style="--c:${corSit(k)}" class="${k === a.situacao ? 'on' : ''}" ${dis}>${n}</button>`).join('')}</div></div>` : ''}
     <label class="f">Observação<input id="cObs" value="${esc(a.obs || '')}" ${dis}></label>
     ${!novo && a.situacao === 'atendido' ? `<div class="ag-acoes">
-      ${a.situacao === 'atendido' ? (entrada ? `<span class="tag ok">Pagamento lançado: ${R(entrada.valor)}${entrada.forma ? ' · ' + esc(entrada.forma) : ''}</span>` : pode.lancar() ? `<button class="btn sm" id="cPag">${I.mais}Lançar pagamento</button>` : '') : ''}
+      ${a.situacao === 'atendido' ? (entrada ? `<span class="tag ok">Pagamento lançado: ${R(entrada.valor)}${entrada.forma ? ' · ' + esc(entrada.forma) : ''}</span>` : semFinanceiro(a.atendimento) ? `<span class="tag gray">${ATEND[a.atendimento]}: sem lançamento financeiro</span>` : pode.lancar() ? `<button class="btn sm" id="cPag">${I.mais}Lançar pagamento</button>` : '') : ''}
     </div>` : ''}
     ${!novo ? `<div class="note">Marcado em ${new Date(a.criado_em).toLocaleString('pt-BR')}</div>` : ''}
     ${!ed ? '<div class="note warn">Seu nível de acesso só permite ver a agenda.</div>' : ''}`;
   abrirModal(novo ? 'Nova consulta' : 'Consulta', corpo, ed ? [{ t: novo ? 'Marcar consulta' : 'Salvar', c: 'pri', f: () => salvarConsulta(a, novo) }] : [],
-    !novo && pode.editar() ? [{ t: 'Excluir', c: 'danger', f: async () => { if (!await confirmar('Excluir esta consulta da agenda? Para manter o registro de que o paciente desmarcou, use a situação "Desmarcado".')) return; const { error } = await db.from('agendamentos').delete().eq('id', a.id); if (error) return erro(error); toast('Consulta excluída.'); render(); } }] : []);
+    !novo && pode.excluirAg() ? [{ t: 'Excluir', c: 'danger', f: async () => { if (!await confirmar('Excluir esta consulta da agenda? Para manter o registro de que o paciente desmarcou, use a situação "Desmarcado".')) return; const { error } = await db.from('agendamentos').delete().eq('id', a.id); if (error) return erro(error); toast('Consulta excluída.'); render(); } }] : []);
   let sit = a.situacao, fimMexido = !novo;
   document.querySelectorAll('#cSit button').forEach(b => b.onclick = () => { sit = b.dataset.s; document.querySelectorAll('#cSit button').forEach(x => x.classList.toggle('on', x === b)); });
   formConsulta.sit = () => sit;
@@ -1053,6 +1293,7 @@ async function formConsulta(a, pre) {
       else if (!faixasDia(d).length) msgs.push(`A profissional não atende ${DIAS[diaSem(d)].toLowerCase()}.`);
       else if (!dentroDoHorario(d, i, f)) msgs.push('Fora do horário de atendimento (ou no almoço).');
     }
+    if (d && feriadosDo(d).length) msgs.unshift('Feriado: ' + feriadoTxt(d) + '.');
     $('#cAviso').textContent = msgs.join(' '); $('#cAviso').className = 'note' + (msgs.length ? ' warn' : '');
   };
   $('#cProc').onchange = () => {
@@ -1063,6 +1304,11 @@ async function formConsulta(a, pre) {
   $('#cIni').onchange = () => { const p = S.procs.find(x => norm(x.nome) === norm($('#cProc').value)); const dur = !fimMexido ? (p?.duracao_min || duracaoPadrao()) : Math.max(5, aMin(fim) - aMin(ini)); if ($('#cIni').value) $('#cFim').value = deMin(Math.min(1439, aMin($('#cIni').value) + dur)); avisos(); };
   $('#cFim').onchange = () => { fimMexido = true; avisos(); };
   $('#cData').onchange = avisos; $('#cPac').oninput = avisos; avisos();
+  const mostraPreco = () => { const { atendimento: at, convenio: cv } = lerAtend('c'), el = $('#cPreco'); if (!el) return;
+    if (semFinanceiro(at)) { el.textContent = `${ATEND[at]}: não gera lançamento de entrada.`; return; }
+    const v = $('#cProc').value.trim() && at && (at !== 'convenio' || cv) ? precoProc($('#cProc').value, at, cv) : null;
+    el.textContent = v != null ? `Valor ${at === 'convenio' ? 'no ' + convNome(cv) : 'particular'}: ${R(v)}` : ''; };
+  ligarAtend('c', mostraPreco); $('#cProc').addEventListener('change', mostraPreco); mostraPreco();
   $('#cPag') && ($('#cPag').onclick = () => lancarPagamento(a));
 }
 
@@ -1071,6 +1317,9 @@ async function salvarConsulta(a, novo) {
   if (!nome) return toast('Informe o paciente.', true);
   if (!data || !hi || !hf) return toast('Informe a data e os horários.', true);
   if (aMin(hf) <= aMin(hi)) return toast('O fim precisa ser depois do início.', true);
+  const at = lerAtend('c'), proc = ($('#cProc')?.value || '').trim() || null, obs = ($('#cObs')?.value || '').trim() || null; // lidos antes do aviso de encaixe, que fecha o formulário
+  if (!at.atendimento && (novo || a.atendimento)) return toast('Escolha o atendimento: Particular, Convênio, Cortesia ou Social.', true);
+  if (at.atendimento === 'convenio' && !at.convenio) return toast('Escolha o convênio.', true);
   const sit = novo ? 'agendado' : formConsulta.sit();
   // conflitos com outras consultas ou bloqueios
   const { data: mesmoDia, error: e1 } = await db.from('agendamentos').select('id,tipo,hora_ini,hora_fim,obs,situacao,pacientes(nome)').eq('data', data); if (e1) throw e1;
@@ -1078,27 +1327,28 @@ async function salvarConsulta(a, novo) {
   const avisos = [];
   if (choques.length) avisos.push('Já existe neste horário: ' + choques.map(x => `${hm(x.hora_ini)}–${hm(x.hora_fim)} ${x.tipo === 'bloqueio' ? 'bloqueio' + (x.obs ? ' (' + x.obs + ')' : '') : x.pacientes?.nome || ''}`).map(esc).join('; ') + '.');
   if (sit !== 'desmarcado' && !dentroDoHorario(data, aMin(hi), aMin(hf))) avisos.push('O horário fica fora do atendimento da profissional (ou no almoço).');
-  if (avisos.length && !await confirmar(avisos.join('<br><br>') + '<br><br>Marcar assim mesmo (encaixe)?', 'Marcar assim mesmo')) { const vals = { data, hora_ini: hi, hora_fim: hf, procedimento: $('#cProc')?.value, obs: $('#cObs')?.value, situacao: sit, pacientes: { ...(a.pacientes || {}), nome } }; novo ? formConsulta(null, vals) : formConsulta({ ...a, ...vals }); return; }
+  if (sit !== 'desmarcado' && feriadosDo(data).length && (novo || data !== a.data)) avisos.push('Este dia é feriado: ' + esc(feriadoTxt(data)) + '.');
+  if (avisos.length && !await confirmar(avisos.join('<br><br>') + '<br><br>Marcar assim mesmo (encaixe)?', 'Marcar assim mesmo')) { const vals = { data, hora_ini: hi, hora_fim: hf, procedimento: proc, obs, situacao: sit, ...at, pacientes: { ...(a.pacientes || {}), nome } }; novo ? formConsulta(null, vals) : formConsulta({ ...a, ...vals }); return; }
   let p = acharPaciente(nome);
   if (!p) { const { data: np, error } = await db.from('pacientes').insert({ nome }).select('id,nome,ativo').single(); if (error) throw error; p = np; S.pacs.push(p); S.pacs.sort((x, y) => x.nome.localeCompare(y.nome)); }
-  const row = { data, hora_ini: hi, hora_fim: hf, tipo: 'consulta', paciente: p.id, procedimento: ($('#cProc')?.value || '').trim() || null, situacao: sit, obs: ($('#cObs')?.value || '').trim() || null };
+  const row = { data, hora_ini: hi, hora_fim: hf, tipo: 'consulta', paciente: p.id, procedimento: proc, situacao: sit, obs, atendimento: at.atendimento, convenio: at.convenio };
   const q = novo ? db.from('agendamentos').insert(row).select('*, pacientes(nome,telefone,telefone2)').single() : db.from('agendamentos').update(row).eq('id', a.id).select('*, pacientes(nome,telefone,telefone2)').single();
   const { data: salvo, error } = await q; if (error) throw error;
   fecharModal(); toast(novo ? 'Consulta marcada.' : 'Consulta salva.');
   S.agDia = data; if (S.view === 'inicio') render();
-  if (sit === 'atendido' && a.situacao !== 'atendido' && !salvo.entrada && pode.lancar()) lancarPagamento(salvo);
+  if (sit === 'atendido' && a.situacao !== 'atendido' && !salvo.entrada && pode.lancar() && !semFinanceiro(salvo.atendimento)) lancarPagamento(salvo);
 }
 
 function lancarPagamento(a) {
-  const proc = S.procs.find(x => norm(x.nome) === norm(a.procedimento || ''));
-  formEntrada(null, { data: hoje(), tipo: 'Odontológico', pacientes: { nome: a.pacientes?.nome || '' }, descricao: a.procedimento || '', valor: proc?.valor_padrao || null, obs: `Consulta de ${dBR(a.data)} às ${hm(a.hora_ini)}`,
+  if (semFinanceiro(a.atendimento)) return;
+  formEntrada(null, { data: hoje(), tipo: 'Odontológico', pacientes: { nome: a.pacientes?.nome || '' }, descricao: a.procedimento || '', valor: precoProc(a.procedimento, a.atendimento || 'particular', a.convenio), atendimento: a.atendimento || 'particular', convenio: a.convenio || null, obs: `Consulta de ${dBR(a.data)} às ${hm(a.hora_ini)}`,
     depois: async id => { const { error } = await db.from('agendamentos').update({ entrada: id }).eq('id', a.id); if (error) throw error; } });
   toast('Consulta atendida. Lance o pagamento.');
 }
 
 /* ----- bloqueio (folga, feriado, curso, compromisso) ----- */
 function formBloqueio(a, pre) {
-  const novo = !a, ed = pode.lancar(), dis = ed ? '' : 'disabled';
+  const novo = !a, ed = pode.marcar(), dis = ed ? '' : 'disabled';
   a = a || Object.assign({ data: hoje(), tipo: 'bloqueio' }, pre || {});
   const diaTodo = novo || (aMin(hm(a.hora_ini)) <= abre() && aMin(hm(a.hora_fim)) >= fecha());
   const corpo = `
@@ -1120,7 +1370,7 @@ function formBloqueio(a, pre) {
       toast(choc?.length ? `Bloqueado. Atenção: ${choc.length} consulta(s) já marcada(s) nesse período.` : 'Horário bloqueado.', !!choc?.length);
     } else { const { error } = await db.from('agendamentos').update({ ...base, data: d1 }).eq('id', a.id); if (error) throw error; toast('Salvo.'); }
     fecharModal(); S.agDia = d1; render();
-  } }] : [], !novo && pode.lancar() ? [{ t: 'Desbloquear', c: 'danger', f: async () => { const { error } = pode.editar() ? await db.from('agendamentos').delete().eq('id', a.id) : await db.from('agendamentos').update({ situacao: 'desmarcado' }).eq('id', a.id); if (error) return erro(error); fecharModal(); toast('Horário liberado.'); render(); } }] : []);
+  } }] : [], !novo && pode.marcar() ? [{ t: 'Desbloquear', c: 'danger', f: async () => { const { error } = pode.excluirAg() ? await db.from('agendamentos').delete().eq('id', a.id) : await db.from('agendamentos').update({ situacao: 'desmarcado' }).eq('id', a.id); if (error) return erro(error); fecharModal(); toast('Horário liberado.'); render(); } }] : []);
   const t = () => $('#bHoras').classList.toggle('hide', $('#bTodo').checked); $('#bTodo').onchange = t; t();
 }
 
@@ -1134,15 +1384,15 @@ async function miniCal(selIni, selFim) {
   const el = $('#agCal'); if (!el) return;
   el.innerHTML = `<div class="mc-h"><button data-cm="-1" aria-label="Mês anterior">‹</button><b>${mesNome(ym)}</b><button data-cm="1" aria-label="Próximo mês">›</button></div>
     <div class="mc-g">${['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map(x => `<span class="mc-w">${x}</span>`).join('')}
-    ${cel.map(d => `<button data-cd="${d}" class="mc-d${d.slice(0, 7) !== ym ? ' fora' : ''}${d === hoje() ? ' hoje' : ''}${d >= selIni && d <= selFim ? ' sel' : ''}${d === selIni ? ' s1' : ''}${d === selFim ? ' s2' : ''}${!faixasDia(d).length ? ' off' : ''}" title="${dataLonga(d)}${qtd[d] ? ' · ' + qtd[d] + (qtd[d] === 1 ? ' consulta' : ' consultas') : ''}">${dataDe(d).getDate()}${qtd[d] ? '<i></i>' : ''}</button>`).join('')}</div>
-    <div class="mc-r"><span><i class="hj"></i>Hoje</span><span><i class="pt"></i>Tem consulta</span></div>`;
+    ${cel.map(d => `<button data-cd="${d}" class="mc-d${d.slice(0, 7) !== ym ? ' fora' : ''}${d === hoje() ? ' hoje' : ''}${d >= selIni && d <= selFim ? ' sel' : ''}${d === selIni ? ' s1' : ''}${d === selFim ? ' s2' : ''}${!faixasDia(d).length ? ' off' : ''}${feriadosDo(d).length ? ' fer' : ''}" title="${dataLonga(d)}${feriadosDo(d).length ? ' · ' + esc(feriadoTxt(d)) : ''}${qtd[d] ? ' · ' + qtd[d] + (qtd[d] === 1 ? ' consulta' : ' consultas') : ''}">${dataDe(d).getDate()}${qtd[d] ? '<i></i>' : ''}</button>`).join('')}</div>
+    <div class="mc-r"><span><i class="hj"></i>Hoje</span><span><i class="pt"></i>Tem consulta</span><span><i class="fe"></i>Feriado</span></div>`;
   el.querySelectorAll('[data-cm]').forEach(b => b.onclick = e => { e.preventDefault(); S.calMes = somaMes(S.calMes, +b.dataset.cm); miniCal(selIni, selFim).catch(erro); });
   el.querySelectorAll('[data-cd]').forEach(b => b.onclick = () => { S.agDia = b.dataset.cd; S.calMes = S.agDia.slice(0, 7); S.calDe = S.agDia; if (window.innerWidth <= 1100) S.calAberto = false; render(); });
 }
 
 /* ----- cores das situações ----- */
 function formCores() {
-  if (!pode.editar()) return;
+  if (!pode.cadastros()) return;
   abrirModal('Cores da agenda', `<div class="note">Escolha a cor de cada situação e dos horários bloqueados. Ela aparece nas consultas da agenda, para todas as pessoas.</div>
     ${Object.entries(NOMES_COR).map(([k, n]) => `<label class="cor-l"><input type="color" data-cor="${k}" value="${corSit(k)}"><span>${n}</span><em class="ag-ev-ex${k === 'bloqueio' ? ' bl' : ''}" style="--c:${corSit(k)}">${k === 'bloqueio' ? '12:00 Folga' : '08:00 Paciente'}</em></label>`).join('')}`,
     [{ t: 'Salvar cores', c: 'pri', f: async () => {
@@ -1157,7 +1407,7 @@ function formCores() {
 /* ----- Ajustes → Horários ----- */
 async function abaHorarios() {
   await carregarHorarios();
-  const ed = pode.editar(), dis = ed ? '' : 'disabled';
+  const ed = pode.cadastros(), dis = ed ? '' : 'disabled';
   const linha = h => `<div class="hr-l ${h.disponivel ? '' : 'off'}" data-dia="${h.dia}">
       <div class="hr-dia">${DIAS[h.dia]}</div>
       <label class="sw"><input type="checkbox" data-k="disponivel" ${h.disponivel ? 'checked' : ''} ${dis}><span></span><em>${h.disponivel ? 'Sim' : 'Não'}</em></label>
@@ -1176,7 +1426,7 @@ async function abaHorarios() {
     </div>
     <div class="card hr-tab"><div class="hr-l hr-h"><div>Dia da semana</div><div>Disponível?</div><div>Hora inicial</div><div class="alm">Início do almoço</div><div class="alm">Fim do almoço</div><div>Hora final</div></div>${ord.map(linha).join('')}</div>
     <div class="card pad grid" style="margin-top:12px;max-width:560px"><label class="f">Duração padrão de uma consulta (minutos)<input id="fDur" type="number" min="5" max="600" step="5" value="${duracaoPadrao()}" ${dis}><span class="h">Usada quando o procedimento não tem duração própria. A duração de cada procedimento fica em Ajustes → Procedimentos.</span></label></div>
-    ${ed ? '<div style="margin-top:12px"><button class="btn pri" id="hrSalvar">Salvar horários</button></div>' : '<div class="note" style="margin-top:12px">Só Administrador e Dentista podem mudar os horários.</div>'}`;
+    ${ed ? '<div style="margin-top:12px"><button class="btn pri" id="hrSalvar">Salvar horários</button></div>' : '<div class="note" style="margin-top:12px">Seu acesso não permite mudar os horários.</div>'}`;
   document.querySelectorAll('.hr-l [data-k=disponivel]').forEach(c => c.onchange = () => { const l = c.closest('.hr-l'); l.classList.toggle('off', !c.checked); l.querySelector('em').textContent = c.checked ? 'Sim' : 'Não'; });
   $('#hrSalvar') && ($('#hrSalvar').onclick = async () => {
     const fa = $('#fAbre').value, ff = $('#fFecha').value, dur = Math.round(+$('#fDur').value);
